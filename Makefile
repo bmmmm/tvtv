@@ -95,6 +95,7 @@ $(CHECKERS): $(NATIVE)/%: tests/%.c FORCE
 	$(CC) -std=gnu11 -O1 -g -Wall -Wextra -Werror $(FPFLAGS) -Isrc $(SAN) $(filter %.c,$^) $(LDLIBS) -o $@
 
 check-native: $(CHECKERS)
+	rm -f $(addprefix $(NATIVE)/,full.pages pause.pages ads-off.pages max.pages full.social py-vectors.txt)
 	python3 tests/mkpages.py $(NATIVE)/full.pages --kind full
 	python3 tests/mkpages.py $(NATIVE)/pause.pages --kind pause
 	python3 tests/mkpages.py $(NATIVE)/ads-off.pages --kind ads-off

@@ -104,6 +104,10 @@ static int vectors(const char *path) {
         printf("%d failures\n", fails);
         return 1;
     }
+    if (!progs || !points) {
+        printf("FAIL nothing compared: %d programs, %d points\n", progs, points);
+        return 1;
+    }
     printf("ok %d programs, %d points, %d of them to the bit\n", progs, points, exact);
     return 0;
 }

@@ -2,16 +2,12 @@
 # The social channels, 24 pixel, 25 dem0 and 26 text: the snapshot reader (src/social.c) against
 # snapshots that tests/mksnap.py writes from the bridge's documents, one broken rule at a time;
 # the dem0 VM (src/dem0.c) against the conformance vectors; both on the bench of
-# tests/social-check.c and tests/dem0-check.c, with ASan and UBSan where the compiler has them,
-# and fuzzed. Then the pictures through build/preview, and announcements, the loop and the card
+# tests/social-check.c and tests/dem0-check.c, with ASan and UBSan, and fuzzed. Then the pictures through build/preview, and announcements, the loop and the card
 # in a headless show. Run from the repo root: bats tests/social.bats   (needs python3)
 setup_file() {
   cd "$BATS_TEST_DIRNAME/.." || exit 1
   make -s bc101 tvctl build/preview fonts/big.psf fonts/small.psf > /dev/null
-  local cc=${CC:-cc} san=("-fsanitize=address,undefined,float-cast-overflow" -fno-sanitize-recover=all) off=()
-  echo 'int main(void) { return 0; }' | "$cc" "${san[@]}" -x c - -o "$BATS_FILE_TMPDIR/san" 2> /dev/null &&
-    "$BATS_FILE_TMPDIR/san" || off=(SAN=)
-  make -s NATIVE="$BATS_FILE_TMPDIR" "${off[@]}" "$BATS_FILE_TMPDIR/social-check" "$BATS_FILE_TMPDIR/dem0-check"
+  make -s NATIVE="$BATS_FILE_TMPDIR" "$BATS_FILE_TMPDIR/social-check" "$BATS_FILE_TMPDIR/dem0-check"
   python3 tests/mksnap.py "$BATS_FILE_TMPDIR/full.bin" --full
   export SNAP="$BATS_FILE_TMPDIR/show.bin" SOCK="$BATS_FILE_TMPDIR/ctl"
   # the loop is the test card (an hour long: it moves on only when told) and the three social
