@@ -36,7 +36,8 @@ scripts/deploy.sh --setup     # after a change to units, sudo rules or root's pr
   names, no real snapshot.
 - A frame takes less than 20 ms on a Pi 1; precompute tables in `init`.
 - Whatever parses input from outside checks every byte and keeps the last good state.
-- No edits to the tree while the Pi builds: rsync keeps mtimes, so make there misses them.
+- One build on the Pi at a time: a second deploy or an upload meanwhile shares its temporary files.
+  Edits to the tree while it builds are fine, the next deploy sends them by content.
 - Never run bats natively on macOS: it litters the tree (`-D`, `--server`, `&&`). Use
   `scripts/check.sh`.
 - Code and comments are English.
