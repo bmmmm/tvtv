@@ -7,6 +7,7 @@ the framebuffer, a remote over SSH, social channels fed from Mastodon by a bridg
 
 ```sh
 scripts/check.sh [file...]    # shellcheck and tests/*.bats on Linux, in Docker; e.g. ctl social
+make check-native             # the C benches of the tests with ASan and UBSan, no Docker; macOS too
 make preview                  # build/preview, the scenes offscreen; needs the two fonts in fonts/
 build/preview crt frames out 3.0 9.5   # <scene> frames|seq|bench|probe, see README.md
 make sim                      # simulator in the browser on 127.0.0.1:8101 (SIM_PORT), needs Docker

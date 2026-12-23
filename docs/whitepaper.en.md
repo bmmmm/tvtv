@@ -209,7 +209,7 @@ The [website](https://bmmmm.github.io/tvtv/) runs the show with the real scene c
 
 ### Continuous integration
 
-Every push builds the whole website on GitHub's runners ([`pages.yml`](https://github.com/bmmmm/tvtv/blob/main/.github/workflows/pages.yml)) with the same `make site` a developer runs locally: the WebAssembly module, both flipbooks, this paper as HTML and PDF, the figures. A full-history [secret scan](https://github.com/bmmmm/tvtv/blob/main/.github/workflows/security.yml) and [`shellcheck`](https://github.com/bmmmm/tvtv/blob/main/.github/workflows/shellcheck.yml) over the scripts complete the set. Pushes to `main` deploy to [GitHub Pages](https://pages.github.com/).
+Every push builds the whole website on GitHub's runners ([`pages.yml`](https://github.com/bmmmm/tvtv/blob/main/.github/workflows/pages.yml)) with the same `make site` a developer runs locally: the WebAssembly module, both flipbooks, this paper as HTML and PDF, the figures. A full-history [secret scan](https://github.com/bmmmm/tvtv/blob/main/.github/workflows/security.yml) and the [test suite](https://github.com/bmmmm/tvtv/blob/main/.github/workflows/check.yml), `shellcheck` over the scripts included, complete the set. Pushes to `main` deploy to [GitHub Pages](https://pages.github.com/).
 
 ## 7. The remote: a channel number for every scene
 

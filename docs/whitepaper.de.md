@@ -209,7 +209,7 @@ Die [Website](https://bmmmm.github.io/tvtv/index.de.html) spielt die Show mit de
 
 ### Continuous Integration
 
-Jeder Push baut die ganze Website auf GitHubs Runnern ([`pages.yml`](https://github.com/bmmmm/tvtv/blob/main/.github/workflows/pages.yml)) mit demselben `make site`, das ein Entwickler lokal ausführt: das WebAssembly-Modul, beide Flipbooks, diesen Text als HTML und PDF, die Abbildungen. Ein [Secret-Scan](https://github.com/bmmmm/tvtv/blob/main/.github/workflows/security.yml) über die ganze Historie und [`shellcheck`](https://github.com/bmmmm/tvtv/blob/main/.github/workflows/shellcheck.yml) über die Skripte vervollständigen den Satz. Pushes auf `main` werden auf [GitHub Pages](https://pages.github.com/) veröffentlicht.
+Jeder Push baut die ganze Website auf GitHubs Runnern ([`pages.yml`](https://github.com/bmmmm/tvtv/blob/main/.github/workflows/pages.yml)) mit demselben `make site`, das ein Entwickler lokal ausführt: das WebAssembly-Modul, beide Flipbooks, diesen Text als HTML und PDF, die Abbildungen. Ein [Secret-Scan](https://github.com/bmmmm/tvtv/blob/main/.github/workflows/security.yml) über die ganze Historie und die [Testsuite](https://github.com/bmmmm/tvtv/blob/main/.github/workflows/check.yml) samt `shellcheck` über die Skripte vervollständigen den Satz. Pushes auf `main` werden auf [GitHub Pages](https://pages.github.com/) veröffentlicht.
 
 ## 7. Die Fernbedienung: eine Programmnummer für jede Szene
 

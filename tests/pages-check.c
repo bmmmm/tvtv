@@ -13,7 +13,8 @@
 //   pages-check bytes <file>             every byte value in a page cell, the checksum made right: the
 //                                        ones accepted, as hex
 //   pages-check fuzz <file> <n> <seed>   n mutations of a valid snapshot, half of them with the CRC
-//                                        made right again: nothing may crash; prints how many passed
+//                                        made right again: nothing may crash; prints how many changed
+//                                        ones passed, exit 1 if none did
 //   pages-check turns <path> <n> [from]  the length in seconds of the scene's next n appearances
 //   pages-check bench <file> <n>         average time of a whole check and the longest of one slice
 #include "core.h"
@@ -188,14 +189,15 @@ int main(int argc, char **argv) {
             memcpy(exact, data, len < PAGES_SIZE ? len : PAGES_SIZE);
             if (len > PAGES_SIZE) exact[PAGES_SIZE] = 0;
             if (!pages_parse(&p, exact, len)) {
-                passed++;
+                // the bytes written back as they were are no mutation: valid even with a wrong CRC repair
+                passed += memcmp(data, orig, sizeof orig) != 0;
                 for (int i = 0; i < p.count; i++) // whatever passed has to be readable
                     if (p.page[i].grid[PAGES_GRID - 1] == 0) return 3;
             }
             free(exact);
         }
         printf("fuzz %ld rounds, %ld passed\n", rounds, passed);
-        return 0;
+        return passed ? 0 : 1; // none: all turned down early, the checks behind never ran
     }
     if (argc >= 4 && !strcmp(argv[1], "turns")) {
         setenv("BC101_PAGES", argv[2], 1);

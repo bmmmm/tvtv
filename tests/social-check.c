@@ -9,7 +9,8 @@
 //   social-check overrun <file>           a file turned down at prog[0]'s source: has anything been
 //                                         written past that field, into the program's object?
 //   social-check fuzz <file> <n> <seed>   n mutations of a valid snapshot, half of them with the CRC
-//                                         made right again: nothing may crash; prints how many passed
+//                                         made right again: nothing may crash; prints how many changed
+//                                         ones passed, exit 1 if none did
 //   social-check poll <path>              what the show holds with $BC101_SOCIAL at <path>, whatever
 //                                         <path> is (a FIFO, a device, a symlink): "<seq|none> <why or ok>"
 #include "social.h"
@@ -139,10 +140,11 @@ int main(int argc, char **argv) {
             }
             size_t len = SOCIAL_SIZE;
             if (next() % 64 == 0) len = next() % (SOCIAL_SIZE + 2); // a file too short or too long
-            if (!social_parse(&s, data, len)) passed++;
+            // the bytes written back as they were are no mutation: valid even with a wrong CRC repair
+            if (!social_parse(&s, data, len) && memcmp(data, orig, sizeof orig)) passed++;
         }
         printf("fuzz %ld rounds, %ld passed\n", rounds, passed);
-        return 0;
+        return passed ? 0 : 1; // none: all turned down early, the checks behind never ran
     }
     if (argc < 2) {
         fprintf(stderr, "usage: social-check <file>... | watch <path> <file>... | rotate <file> <cue> <n> | fuzz <file> <n> <seed> | poll <path>\n");
