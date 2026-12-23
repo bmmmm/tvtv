@@ -3,13 +3,13 @@
 # What scripts/check.sh and scripts/mutants.sh share: the test image (tests/Dockerfile with the
 # tree in it) and the containers of a run. Sourced at the top of the repo, with me=<name> for the
 # messages. Sourcing checks CHECK_JOBS (jobs_max) and Docker, makes $work, which goes at exit with every
-# container of the run, and lists the tree into files, shells and all_bats.
+# container and image of the run, and lists the tree into files, shells and all_bats.
 #   build_image                  sets $image, or ends the run: exit 1, the build's log shown
 #   in_box <name> <command...>   see below
 # The image has no name, only the label tvtv-check: runs in several checkouts build at the same
 # time, and moving one shared tag failed the build (AlreadyExists) or took the image away from a
-# run. Old images stay as Docker's build cache; to be rid of them, between runs:
-#   docker image prune --filter label=tvtv-check
+# run. The label's value is the run, and the image goes with it at exit, down to the layers that all
+# runs share (tests/Dockerfile): those stay as the build cache, hence --no-prune.
 
 : "${me:?}"
 
@@ -25,7 +25,8 @@ docker version --format '{{.Server.Version}}' > /dev/null ||
   die "Docker is not reachable (is the daemon or its VM running? DOCKER_HOST? a sandbox without the socket?)"
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/tvtv-$me.XXXXXX")
-label=tvtv-check=$$-${work##*.}
+run_id=$$-${work##*.}
+label=tvtv-check=$run_id
 # An interrupted run: its clients may still be creating containers, so take them down until every
 # client has gone. A finished run has none left, --rm did it.
 cleanup() {
@@ -38,6 +39,10 @@ cleanup() {
     ((++tries < 60)) || { echo "$me: containers may be left: docker ps -a --filter label=$label" >&2; break; }
     sleep 0.5
   done
+  ids=$(docker images -aq --no-trunc --filter "label=$label") || true
+  # shellcheck disable=SC2086 # one id per word
+  [[ -z $ids ]] || docker rmi --no-prune $ids > /dev/null 2>&1 ||
+    echo "$me: images may be left: docker images -a --filter label=$label" >&2
   rm -rf "${work:?}"
 }
 trap cleanup EXIT
@@ -66,8 +71,8 @@ build_image() {
   local start=$SECONDS
   # ustar: docker tells a tar on stdin from a Dockerfile by its first block, which pax headers spoil
   printf '%s\0' "${files[@]}" | COPYFILE_DISABLE=1 tar --format=ustar -cf "$work/context.tar" --null -T -
-  if ! docker build --label tvtv-check --iidfile "$work/iid" -f tests/Dockerfile - < "$work/context.tar" \
-    > "$work/build.log" 2>&1; then
+  if ! docker build --force-rm --build-arg "RUN=$run_id" --iidfile "$work/iid" \
+    -f tests/Dockerfile - < "$work/context.tar" > "$work/build.log" 2>&1; then
     cat "$work/build.log"
     echo "FAIL  image build: $((SECONDS - start)) s"
     echo "$me: FAILED: the image or the tree in it does not build" >&2
