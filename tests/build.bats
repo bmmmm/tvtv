@@ -225,6 +225,8 @@ files() { find . -type f -printf '%p %T@\n' | LC_ALL=C sort; }
   [ -z "$(compiled)" ]
   for o in src/core build/visuals src/tvctl tools/preview third_party/fbdoom/dummy; do
     obj=build/${o#build/}.o
+    run make -n "$obj"
+    [[ $output != *" -c "* ]] || { echo "$obj is not current to begin with"; return 1; }
     touch -d '+1 hour' "$obj"
     before=$(files)
     run make -n "$obj"
@@ -240,8 +242,11 @@ files() { find . -type f -printf '%p %T@\n' | LC_ALL=C sort; }
     [ ! "$stamp" -nt "$BATS_TEST_TMPDIR/now" ] || { echo "$stamp is still dated later"; return 1; }
   done
   make -s bc101 tvctl build/preview > /dev/null
+  touch build/third_party/fbdoom/*.o # newer than the stamp written anew above
   echo stand-in > fbdoom
   for bin in bc101 tvctl fbdoom build/preview; do
+    run make -n "$bin"
+    [[ $output != *" -o "* ]] || { echo "$bin is not current to begin with"; return 1; }
     touch -d '+1 hour' "$bin"
     run make -n "$bin"
     [ "$status" -eq 0 ]
