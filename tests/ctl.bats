@@ -218,9 +218,12 @@ fps() { ctl status | grep -o 'fps=[0-9.]*' | cut -d= -f2; }
   [ -S "$s" ] # systemd's socket: the show leaves it in place
 }
 
-# A show of its own, with a visual that sleeps 30 ms in three frames of four. Which frames are
-# late follows from their number, so nothing here depends on how loaded the box is, except that
-# one of the other frames per play has to be on time.
+# A show of its own, with a visual that sleeps in three frames of four: 60 ms in its first play,
+# which so holds the worst frame, and 21 ms in the second, just over a frame. Which frames must be
+# late follows from their number, how long they take at least from the sleep. What still depends on
+# the box: each play has to reach four frames and one of its other frames has to be on time, the
+# black scene has to idle for more than a tenth of its time, and, as in every test of this file,
+# a request's line has to arrive within the 200 ms of ctl_accept.
 @test "log and anim.log count the late frames and average the frame times" {
   local d=$BATS_TEST_TMPDIR/show
   mkdir -p "$d/vis"
@@ -229,11 +232,11 @@ fps() { ctl status | grep -o 'fps=[0-9.]*' | cut -d= -f2; }
 #include "scenes.h"
 #include <time.h>
 
-static int n;
-static void init(void) { n = 0; }
+static int n, plays;
+static void init(void) { n = 0, plays++; }
 static void frame(float t, float dt) {
     (void)t, (void)dt;
-    struct timespec ts = {0, 30000000};
+    struct timespec ts = {0, plays == 1 ? 60000000 : 21000000};
     if (++n % 4) nanosleep(&ts, NULL);
 }
 const Scene scene_slow = {"slow", 2.0f, init, frame, 0};
@@ -253,8 +256,9 @@ C
   done
   run "$d/bc101" ctl -s "$s" log
   [ "$status" -eq 0 ]
-  local total
+  local total idle
   total=$(grep '^30 slow ' <<< "$output")
+  idle=$(grep '^ 0 black ' <<< "$output")
   # anim.log: name fps "fps" "avg" avg "worst" worst "ms" late/frames "late"; `log` has the
   # channel in front. A frame's time is at least its sleep, their sum at most the scene's time.
   { grep '^slow ' "$d/anim.log"; echo "${total#30 }"; } | awk '
@@ -263,14 +267,15 @@ C
     {
       split($9, a, "/"); late = a[1]; frames = a[2]; avg = $5; worst = $7
       slept = frames - int(frames / 4)
-      if (worst < 30) bad("worst below a sleep")
+      if (worst < 21) bad("worst below a sleep")
       if (avg > worst) bad("average above the worst")
-      if (avg * $2 > 1005) bad("average times fps above a second")
+      # both are rounded to 0.1
+      if (avg * $2 > 1001 + 0.05 * (avg + $2)) bad("average times fps above a second")
     }
     NR <= 2 {
       if (late < slept) bad("a sleeping frame not counted as late")
       if (late >= frames) bad("every frame late")
-      if (avg < 30 * slept / frames - 0.1) bad("average below what the sleeps add up to")
+      if (avg < 21 * slept / frames - 0.1) bad("average below what the sleeps add up to")
       F += frames; L += late; S += avg * frames; if (worst > W) W = worst
     }
     NR == 3 {
@@ -280,4 +285,9 @@ C
       if (worst != W) bad("worst not the larger of the two plays")
     }
     END { if (NR != 3) { print "lines: " NR; failed = 1 }; exit failed }'
+  # black idles most of each frame: an average that counted the wait would come to 1000 / fps
+  { grep '^black ' "$d/anim.log"; echo "${idle# 0 }"; } | awk '
+    NF != 10 || $4 != "avg" { print "format: " $0; failed = 1; next }
+    $5 * $2 >= 900 { print "the wait counted in the average: " $0; failed = 1 }
+    END { if (NR < 2) { print "lines: " NR; failed = 1 }; exit failed }'
 }
