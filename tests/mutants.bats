@@ -372,9 +372,11 @@ labelled() {
 }
 case \$1 in
   version) echo 1 ;;
-  ps) labelled containers "\$@" ;;
+  # only the forms a run needs: without -a a container that is created but not started is not
+  # listed, without -f a running one is not removed
+  ps) [[ \$2 == -aq ]] || exit 125; labelled containers "\$@" ;;
   images) labelled images "\$@" ;;
-  rm) shift 2 && cd containers && rm "\$@" ;;
+  rm) [[ \$2 == -f ]] || exit 125; shift 2 && cd containers && rm "\$@" ;;
   rmi)
     # a container holds its image
     [[ \$2 == --no-prune && -z \$(labelled containers --filter "label=\$(< images/an-image)") ]] || exit 1
@@ -386,6 +388,7 @@ case \$1 in
       shift
     done
     echo "tvtv-check=\$run" > images/an-image
+    echo "\$run" >> runs
     rm -rf tree-in-image && mkdir tree-in-image && tar -xf - -C tree-in-image
     [[ -z \${NO_BUILD-} ]] || { echo "it does not build"; exit 1; } ;;
   run)
@@ -417,6 +420,8 @@ case \$1 in
     rm "containers/\$me"
     [[ \$what != "\${KILLED_CONTAINER-}" ]] || rc=137
     exit "\$rc" ;;
+  # a call no test knows (a prune, say) is kept for only_the_foreign: cleanup drops exit codes
+  *) echo "\$*" >> unexpected; exit 125 ;;
 esac
 SH
   printf '#!/bin/sh\n[ -z "$NO_GIT" ] || exit 128\nfind . -type f -printf "%%P\\0"\n' > "$T/bin/git"
@@ -425,8 +430,10 @@ SH
   unset CHECK_JOBS
 }
 
-# nothing is left of a run, and what belongs to the other one is still there
+# nothing is left of a run, what belongs to the other one is still there, and docker was asked
+# for nothing but what the stand-in knows
 only_the_foreign() {
+  [ ! -e "$T/unexpected" ] || { cat "$T/unexpected"; return 1; }
   [ "$(cd "$T" && echo containers/* images/*)" = "containers/foreign images/foreign" ] || return 1
   [ -z "$(find "$T" -maxdepth 1 -name 'tvtv-mutants.*')" ]
 }
@@ -448,6 +455,8 @@ only_the_foreign() {
   run scripts/mutants.sh thing:3
   [ "$status" -eq 0 ]
   [[ $output == *$'\n'"mutants: OK: 2 mutants: 1 killed, 1 SURVIVED, "* ]]
+  # a label of its own for each of the two runs, or one would clean up after the other
+  [ "$(sort -u "$T/runs" | wc -l)" -eq 2 ]
 }
 
 @test "mutants.sh: a mutant that survives, is stale or broken or turns other tests red: exit 1 for each" {
