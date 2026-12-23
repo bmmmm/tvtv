@@ -200,6 +200,7 @@ term cpu` (siehe `src/scenes/slides.c`).
 src/core.{c,h}        Canvas (360x288 RGB565), Fonts, Zeichenhilfen
 src/scenes.{c,h}      die Szenentabelle mit Programmnummern: Schleife, Extras, Social, hochgeladene Visuals
 src/social.{c,h}      der Schnappschuss der Social-Kanäle: gelesen, Byte für Byte geprüft, der letzte gültige bleibt
+src/teletext-font.{c,h}  die Teletext-Schrift 9x12, erzeugt von tools/gen-teletext-font.py
 src/dem0.{c,h}        die dem0-VM: prüft den Bytecode eines Programms, rechnet ihn spaltenweise übers Canvas
 src/main.c            Framebuffer-Setup, Szenen-Sequencer, Blenden, fps-Log, Steuerbefehle
 src/ctl.{c,h}         der Steuer-Socket, Serverseite und Client `bc101 ctl`

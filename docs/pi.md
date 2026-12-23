@@ -10,7 +10,7 @@ project is a guest: it puts its files where this page says, and it writes a list
 |---|---|---|---|
 | `show` | tvtv | the show on tty1, the remote (`ssh zapper`), Doom, the base | – |
 | `social` | dem02socialTV | tvtv-social, Mastodon to the social channels 24 to 26 | `show` |
-| `pages` | roehrenpost (private so far) | planned, not installed: tvtv-pages, the teletext pages of the notice board for channel 27 | `show` |
+| `pages` | not public yet | planned, not installed: tvtv-pages, the teletext pages of the notice board for channel 27 | `show` |
 
 The AV input (streams, clips) and the native Doom engine on tvtv's branches `feat/av` and
 `feat/doom` take the names `av` and `doom` when they land, with units `tvtv-av.*` and `tvtv-doom.*`.
@@ -62,7 +62,8 @@ Measured as root on the Pi with transient units on 2026-12-23 (systemd 257, kern
 | `ProtectSystem=strict`, `LoadCredential=` | yes | |
 | `DynamicUser=` with `RuntimeDirectory=` | yes | the user's name does not resolve (`id -un` fails): where a file is shared through a group, use a static system user |
 
-The firewall lets in loopback and SSH only. Not measured: the hand-over of a guest's snapshot
+The Pi has a firewall set up by hand, nothing in this repo makes it: loopback and SSH come in,
+nothing else. Not measured: the hand-over of a guest's snapshot
 through a group, and what a guest costs the show in frames per second.
 
 ## Names

@@ -28,7 +28,7 @@ bc101: $(OBJS)
 tvctl: build/src/tvctl.o build/src/ctl.o build/src/remote.o
 	$(CC) -o $@.tmp $^ $(LDLIBS) && mv $@.tmp $@
 
-build/%.o: %.c src/core.h src/scenes.h src/social.h src/dem0.h Makefile
+build/%.o: %.c src/core.h src/scenes.h src/social.h src/dem0.h src/teletext-font.h Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Isrc -c -o $@.tmp $< && mv $@.tmp $@
 
