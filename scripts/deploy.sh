@@ -30,7 +30,9 @@ STAGE=tvtv-deploy/show-setup            # in the deploying login's home (docs/pi
 UNITS=(tvtv-show.socket tvtv-show.service)
 PARTS=(src slides system tools third_party Makefile)
 # rsync goes by content (-c) and keeps no source times (no -t): a changed file gets the time of
-# its transfer, newer than any object on the Pi, so make compiles it; an unchanged one keeps its own.
+# its transfer, an unchanged one keeps its own. On the Pi an object is dated from the start of its
+# compile, so a file that arrived later is newer than it, and what is dated after the Pi's clock is
+# built again (Makefile).
 cd "$(dirname "$0")/.."
 
 render_unit() { sed "s|@TVTV_HOME@|$DIR|g; s|@TVTV_USER@|$USER_REMOTE|g" "system/$1"; }

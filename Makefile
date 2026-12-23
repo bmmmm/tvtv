@@ -24,17 +24,22 @@ all: bc101 tvctl fonts/big.psf fonts/small.psf $(if $(wildcard third_party/fbdoo
 # Every target is written to a temporary name and renamed: a crash mid-write then leaves a .tmp
 # behind instead of a truncated file with a fresh mtime that make takes as current (2026-10-17:
 # a reboot during make left a 0-byte crt.o and the link failed with an undefined reference).
+# (filter: a binary can have FORCE among its prerequisites, see the end of the rules)
 bc101: $(OBJS)
-	$(CC) -o $@.tmp $^ $(LDLIBS) && mv $@.tmp $@
+	$(CC) -o $@.tmp $(filter %.o,$^) $(LDLIBS) && mv $@.tmp $@
 
 # The remote's client (control socket and zapper), no scenes: uploads cannot break it.
 tvctl: build/src/tvctl.o build/src/ctl.o build/src/remote.o
-	$(CC) -o $@.tmp $^ $(LDLIBS) && mv $@.tmp $@
+	$(CC) -o $@.tmp $(filter %.o,$^) $(LDLIBS) && mv $@.tmp $@
 
 # A show object depends on its source, the headers the compiler saw in it (build/**.d, included
 # below) and the compiler and flags (build/flags.show), not on this file. The .d is renamed before
 # the object: after a crash in between, the old object is rebuilt once more, never taken as current.
-COMPILE = $(CC) $(CFLAGS) $(INCLUDES) -MMD -MP -MF $(@:.o=.d).tmp -MT $@ -c -o $@.tmp $< && \
+# Every object gets the time its compile began, from a marker (.start) made just before: a source
+# or header that changes while the compiler runs is newer than the object and is compiled again.
+COMPILE = touch $@.start && \
+	$(CC) $(CFLAGS) $(INCLUDES) -MMD -MP -MF $(@:.o=.d).tmp -MT $@ -c -o $@.tmp $< && \
+	touch -r $@.start $@.tmp && rm -f $@.start && \
 	mv $(@:.o=.d).tmp $(@:.o=.d) && mv $@.tmp $@
 
 build/%.o: %.c build/flags.show
@@ -75,12 +80,13 @@ DOOMOBJS := $(DOOMSRC:%.c=build/%.o)
 DOOMFLAGS := -O2 -w -DNORMALUNIX -DLINUX -DSNDSERV
 
 fbdoom: $(DOOMOBJS)
-	$(CC) -o $@.tmp $^ -lm && mv $@.tmp $@
+	$(CC) -o $@.tmp $(filter %.o,$^) -lm && mv $@.tmp $@
 
 # a static pattern rule: beats the generic build/%.o above in every make version
 $(DOOMOBJS): build/$(DOOMDIR)/%.o: $(DOOMDIR)/%.c $(wildcard $(DOOMDIR)/*.h) build/flags.doom
 	@mkdir -p $(dir $@)
-	$(CC) $(DOOMFLAGS) -c -o $@.tmp $< && mv $@.tmp $@
+	touch $@.start && $(CC) $(DOOMFLAGS) -c -o $@.tmp $< && \
+		touch -r $@.start $@.tmp && rm -f $@.start && mv $@.tmp $@
 
 # What decides an object besides its files: the compiler and the flags, each set written to a stamp
 # that the objects depend on. A stamp gets FORCE only when it differs from what make has now: an
@@ -104,7 +110,7 @@ build/flags.show build/flags.doom:
 preview: build/preview
 
 build/preview: build/tools/preview.o $(filter-out build/src/main.o build/src/ctl.o build/src/remote.o,$(OBJS))
-	$(CC) -o $@.tmp $^ $(LDLIBS) && mv $@.tmp $@
+	$(CC) -o $@.tmp $(filter %.o,$^) $(LDLIBS) && mv $@.tmp $@
 
 fonts/big.psf: $(FONTSRC)/Lat15-TerminusBold32x16.psf.gz Makefile
 	@mkdir -p fonts
@@ -119,8 +125,26 @@ clean:
 
 .PHONY: all clean preview FORCE
 
+# What make must not take as current, whatever its time says, gets FORCE:
+# - an object, stamp or binary dated after now. The Pi has no clock: it boots with an old saved
+#   time, and a source changed since can be dated before what was built shortly before the power
+#   cut. "Now" is the time of a file made outside the tree: make -n stays right and writes nothing
+#   here.
+# - an empty object, or a show object whose .d is missing or empty (a power cut leaves such files;
+#   -include takes an empty .d without a word, and the object would depend on no header).
+SHOWOBJS := $(OBJS) build/src/tvctl.o build/tools/preview.o
+DATED := $(wildcard $(SHOWOBJS) $(DOOMOBJS) build/flags.show build/flags.doom bc101 tvctl fbdoom build/preview)
+SIZED := $(wildcard $(SHOWOBJS) $(DOOMOBJS) $(SHOWOBJS:.o=.d))
+LATER := $(if $(DATED),$(shell now=$$(mktemp) || { echo no-clock; exit; }; find $(DATED) -newer "$$now"; rm -f "$$now"))
+EMPTY := $(if $(SIZED),$(patsubst %.d,%.o,$(shell find $(SIZED) -size 0)))
+NODEPS := $(filter-out $(patsubst %.d,%.o,$(wildcard $(SHOWOBJS:.o=.d))),$(wildcard $(SHOWOBJS)))
+ifneq ($(filter no-clock,$(LATER)),)
+$(error no temporary file to take the time from)
+endif
+$(sort $(LATER) $(EMPTY) $(NODEPS)): FORCE
+
 # The headers of every show object, as the compiler wrote them down at its last build.
--include $(patsubst %.o,%.d,$(OBJS) build/src/tvctl.o build/tools/preview.o)
+-include $(SHOWOBJS:.o=.d)
 
 # Website (GitHub Pages), needs emcc, pandoc, typst: see web/site.mk. Optional, because
 # deploy.sh does not send web/ to the Pi and `make` there must not die on a missing file.
