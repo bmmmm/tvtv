@@ -110,7 +110,7 @@ ssh zapper social             # Stand des Brückendienstes; social mode | pause 
 ```
 
 Jede Szene hat eine Programmnummer: 00 Standby (schwarz), 01–19 die Schleife, 20–22 die
-Extras, 24–26 die Social-Kanäle, ab 30 die hochgeladenen Visuals. Der Nutzer `zapper` auf dem
+Extras, 24–26 die Social-Kanäle, 27 Teletext, ab 30 die hochgeladenen Visuals. Der Nutzer `zapper` auf dem
 Pi darf genau ein Programm ausführen, den Dispatcher, und das nur mit Schlüssel; Schlüssel gibt
 es in zwei Rollen (`tv-keys add <wer> op|admin`). Ein Upload wird kompiliert, offscreen in
 voller Länge durchgespielt und erst dann eingetauscht; kommt die Show nicht zurück, kehrt der
@@ -162,6 +162,8 @@ Zum Ansehen des Players auf dem eigenen Rechner baut `make sim` ihn aus denselbe
 einem Docker-Container und liefert ihn bis Ctrl-C unter <http://127.0.0.1:8101/> aus (anderer
 Port: `make sim SIM_PORT=8200`). Nötig sind Docker, python3 und make, keine Fonts und kein
 Emscripten; `make check-sim` braucht zusätzlich node.
+Mit einem Seiten-Schnappschuss nimmt `make sim SNAPSHOT=<Datei>` den Teletext in den Player auf;
+die Datei bleibt auf diesem Rechner und außerhalb des Builds, die Website hat ihn nie.
 
 ## Eine Szene hinzufügen
 
@@ -201,6 +203,7 @@ src/core.{c,h}        Canvas (360x288 RGB565), Fonts, Zeichenhilfen
 src/scenes.{c,h}      die Szenentabelle mit Programmnummern: Schleife, Extras, Social, hochgeladene Visuals
 src/social.{c,h}      der Schnappschuss der Social-Kanäle: gelesen, Byte für Byte geprüft, der letzte gültige bleibt
 src/teletext-font.{c,h}  die Teletext-Schrift 9x12, erzeugt von tools/gen-teletext-font.py
+src/pages.{c,h}       der Schnappschuss des Teletext-Kanals: ebenso gelesen, über mehrere Bilder geprüft
 src/dem0.{c,h}        die dem0-VM: prüft den Bytecode eines Programms, rechnet ihn spaltenweise übers Canvas
 src/main.c            Framebuffer-Setup, Szenen-Sequencer, Blenden, fps-Log, Steuerbefehle
 src/ctl.{c,h}         der Steuer-Socket, Serverseite und Client `bc101 ctl`

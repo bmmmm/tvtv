@@ -19,10 +19,10 @@ scripts/deploy.sh --setup     # after a change to units, sudo rules or root's pr
 
 - `src/scenes/*.c`: one file per scene; `src/scenes.c` has the table (`scene_loop[]`,
   `scene_extra[]`, `scene_social[]`).
-- Channels (`src/scenes.h`): 0 standby, 1.. the loop, 20.. extras, 24..26 social, 30.. uploaded
+- Channels (`src/scenes.h`): 0 standby, 1.. the loop, 20.. extras, 24..26 social, 27 teletext, 30.. uploaded
   visuals (`visuals/`, state on the Pi, not in the repo).
 - `src/main.c` sequencer, `src/ctl.c` control socket, `src/remote.c` zapper.
-- `src/social.c` snapshot reader, `src/dem0.c` the VM for its programs.
+- `src/social.c` and `src/pages.c` (teletext) snapshot readers, `src/dem0.c` the VM for its programs.
 - `web/` the website, `tools/` preview, dispatcher and the Pi's scripts, `scripts/` what runs on a
   workstation.
 - `docs/pi.md`: where things live on the Pi, for this and every guest project there.
