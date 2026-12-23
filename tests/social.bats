@@ -2,8 +2,9 @@
 # The social channels, 24 pixel, 25 dem0 and 26 text: the snapshot reader (src/social.c) against
 # snapshots that tests/mksnap.py writes from the bridge's documents, one broken rule at a time;
 # the dem0 VM (src/dem0.c) against the conformance vectors; both on the bench of
-# tests/social-check.c and tests/dem0-check.c, with ASan and UBSan, and fuzzed. Then the pictures through build/preview, and announcements, the loop and the card
-# in a headless show. Run from the repo root: bats tests/social.bats   (needs python3)
+# tests/social-check.c and tests/dem0-check.c, with ASan and UBSan, and fuzzed. Then the pictures
+# through build/preview, and announcements, the loop and the card in a headless show.
+# Run from the repo root: bats tests/social.bats   (needs python3)
 setup_file() {
   cd "$BATS_TEST_DIRNAME/.." || exit 1
   make -s bc101 tvctl build/preview fonts/big.psf fonts/small.psf > /dev/null
