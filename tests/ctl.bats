@@ -201,8 +201,11 @@ fps() { ctl status | grep -o 'fps=[0-9.]*' | cut -d= -f2; }
   local pid=$!
   ACT_PID=$pid
   # The file is there from bind() on, but connections are refused until listen(): wait for that flag
-  # (__SO_ACCEPTCON), as asking the socket would start the show.
-  for _ in $(seq 25); do grep -q " 00010000 .* $s\$" /proc/net/unix && break; sleep 0.2; done
+  # (__SO_ACCEPTCON), as asking the socket would start the show. A wait that never saw the flag
+  # fails here: it would have left the request below to the race it is there to end.
+  local listening=" 00010000 .* $s\$"
+  for _ in $(seq 25); do grep -q "$listening" /proc/net/unix && break; sleep 0.2; done
+  grep -q "$listening" /proc/net/unix
   # Nothing runs yet: this request starts the show, and it is this one that gets the answer, however
   # long the start takes (ctl gives up after 3 s).
   run python3 - "$s" << 'PY'
