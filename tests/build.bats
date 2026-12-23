@@ -246,6 +246,7 @@ files() { find . -type f -printf '%p %T@\n' | LC_ALL=C sort; }
     run make -n "$bin"
     [ "$status" -eq 0 ]
     [[ $output == *" -o $bin.tmp "* ]] || { echo "$bin: $output"; return 1; }
+    [[ $output != *FORCE* ]] || { echo "$bin: $output"; return 1; } # not a file to link
     touch "$bin"
   done
   # for real: the link must not see what was added to the prerequisites
