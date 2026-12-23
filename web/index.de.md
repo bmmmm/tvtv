@@ -2,9 +2,9 @@
 lang: de
 title: tvtv
 pagetitle: "tvtv: eine Demoszene-Show für einen Röhrenfernseher, live berechnet auf einem Raspberry Pi 1"
-description: "Siebzehn Demoszene-Szenen für einen PAL-Röhrenfernseher, jedes Pixel live in C berechnet auf einem Raspberry Pi 1. Diese Seite führt denselben Code im Browser aus."
+description: "Neunzehn Demoszene-Szenen für einen PAL-Röhrenfernseher, jedes Pixel live in C berechnet auf einem Raspberry Pi 1. Diese Seite führt denselben Code im Browser aus."
 eyebrow: "bitcircus101 · Raspberry Pi 1 · 360 × 288 · PAL 50 Hz"
-subtitle: "Eine Demoszene-Show für einen alten Röhrenfernseher, live berechnet auf einem Raspberry Pi 1 von 2012: ein Kern, 700 MHz, keine Bilddateien. Siebzehn Szenen laufen in Schleife, dazu zwei Folien-Decks, die erklären, wie alles funktioniert. Diese Seite führt denselben C-Code aus, übersetzt nach WebAssembly."
+subtitle: "Eine Demoszene-Show für einen alten Röhrenfernseher, live berechnet auf einem Raspberry Pi 1 von 2012: ein Kern, 700 MHz, keine Bilddateien. Neunzehn Szenen laufen in Schleife, dazu zwei Folien-Decks, die erklären, wie alles funktioniert. Diese Seite führt denselben C-Code aus, übersetzt nach WebAssembly."
 alt-href: index.html
 alt-lang: en
 alt-label: English
@@ -45,7 +45,7 @@ Budget
 :   50 Bilder pro Sekunde lassen 20 Millisekunden pro Bild. Alles Teure, Sinus, Winkel, Abstände, wird einmal in Tabellen gerechnet; ein Bild schlägt nur nach und addiert.
 
 Code
-:   Rund 2500 Zeilen C: 19 Szenendateien, ein Kern, ein Sequencer und zwei Folien-Decks als reiner Text. Diese Seite führt sie unverändert aus; ein Shim von 70 Zeilen vertritt den Framebuffer. GPL-3.0 für den Code, CC-BY-4.0 für die Texte.
+:   Rund 2500 Zeilen C: 25 Szenendateien, ein Kern, ein Sequencer und zwei Folien-Decks als reiner Text. Diese Seite führt sie unverändert aus; ein Shim von 70 Zeilen vertritt den Framebuffer. GPL-3.0 für den Code, CC-BY-4.0 für die Texte.
 :::
 
 ## So funktioniert es

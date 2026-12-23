@@ -3,7 +3,7 @@
 *This page in [English](README.md).*
 
 Eine Demoszene-Show für einen alten Röhrenfernseher, live berechnet auf einem Raspberry Pi 1
-Model B. Im **bitcircus101** in Bonn laufen 17 Szenen in Schleife (Plasma, Tunnel, Feuer, ein
+Model B. Im **bitcircus101** in Bonn laufen 19 Szenen in Schleife (Plasma, Tunnel, Feuer, ein
 jonglierender Clown, Flower Power, Synthwave, eine Bildröhre in 3D, Bernd das Brot als
 DVD-Logo, …) und zwei erklärende Folien-Decks. Jedes Pixel wird in C berechnet und direkt in
 den Framebuffer geschrieben: kein X, keine Bilddateien, 50 Bilder pro Sekunde auf einem Kern
@@ -109,7 +109,7 @@ ssh zapper px 12 30 rot       # jeder Schlüssel: ein Pixel auf die Pixelwand (2
 ssh zapper social             # Stand des Brückendienstes; social mode | pause | ban ...: Admin-Schlüssel
 ```
 
-Jede Szene hat eine Programmnummer: 00 Standby (schwarz), 01–17 die Schleife, 20–22 die
+Jede Szene hat eine Programmnummer: 00 Standby (schwarz), 01–19 die Schleife, 20–22 die
 Extras, 24–26 die Social-Kanäle, ab 30 die hochgeladenen Visuals. Der Nutzer `zapper` auf dem
 Pi darf genau ein Programm ausführen, den Dispatcher, und das nur mit Schlüssel; Schlüssel gibt
 es in zwei Rollen (`tv-keys add <wer> op|admin`). Ein Upload wird kompiliert, offscreen in

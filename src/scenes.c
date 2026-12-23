@@ -13,14 +13,17 @@
 
 extern const Scene scene_boot, scene_bounce, scene_explode, scene_plasma, scene_stars, scene_tunnel,
     scene_matrix, scene_juggle, scene_fire, scene_glitch, scene_outrun, scene_flowers, scene_rainbow,
-    scene_kaleido, scene_hippie, scene_crt, scene_bernd, scene_explain, scene_stack, scene_testcard;
+    scene_kaleido, scene_hippie, scene_crt, scene_bernd, scene_herz, scene_zelt, scene_explain, scene_stack,
+    scene_testcard;
 
 const Scene *const scene_loop[] = {
     &scene_boot, &scene_flowers, &scene_bounce, &scene_rainbow, &scene_explode, &scene_kaleido,
     &scene_plasma, &scene_stars, &scene_hippie, &scene_tunnel, &scene_matrix, &scene_juggle,
-    &scene_fire, &scene_glitch, &scene_outrun, &scene_crt, &scene_bernd,
+    &scene_fire, &scene_glitch, &scene_outrun, &scene_crt, &scene_bernd, &scene_herz, &scene_zelt,
 };
 const int scene_nloop = (int)(sizeof scene_loop / sizeof scene_loop[0]);
+_Static_assert(1 + (int)(sizeof scene_loop / sizeof scene_loop[0]) <= CH_EXTRA,
+               "the loop has grown into the extras' 20");
 
 const Scene *const scene_extra[] = {&scene_explain, &scene_stack, &scene_testcard};
 const int scene_nextra = (int)(sizeof scene_extra / sizeof scene_extra[0]);

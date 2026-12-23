@@ -3,7 +3,7 @@
 *Diese Seite auf [Deutsch](README.de.md).*
 
 A demoscene show for an old tube TV, computed live on a Raspberry Pi 1 Model B. In the
-**bitcircus101** space in Bonn it loops 17 scenes (plasma, tunnel, fire, a juggling clown,
+**bitcircus101** space in Bonn it loops 19 scenes (plasma, tunnel, fire, a juggling clown,
 flower power, synthwave, a 3D cathode ray tube, Bernd das Brot as the DVD logo, …) and two
 narrated slide decks that explain how it all works. Every pixel is computed in C and written
 straight into the framebuffer: no X, no image files, 50 frames per second on one 700 MHz core.
@@ -107,7 +107,7 @@ ssh zapper px 12 30 rot       # any key: a pixel on the pixel wall (24); text 2 
 ssh zapper social             # the social bridge's status; social mode | pause | ban ...: admin keys
 ```
 
-Every scene has a channel number: 00 standby (black), 01–17 the loop, 20–22 the extras,
+Every scene has a channel number: 00 standby (black), 01–19 the loop, 20–22 the extras,
 24–26 the social channels, 30 and up the uploaded visuals. The user `zapper` on the Pi can
 run exactly one program, the dispatcher, with a key only; keys come in two roles
 (`tv-keys add <who> op|admin`). An upload is compiled, run offscreen through its whole length
