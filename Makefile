@@ -166,11 +166,12 @@ clean:
 #   time, and a source changed since can be dated before what was built shortly before the power
 #   cut. "Now" is the time of a file made outside the tree: make -n stays right and writes nothing
 #   here.
-# - an empty object, or a show object whose .d is missing or empty (a power cut leaves such files;
-#   -include takes an empty .d without a word, and the object would depend on no header).
+# - an empty object or binary, or a show object whose .d is missing or empty (a power cut leaves
+#   such files; -include takes an empty .d without a word, and the object would depend on no header).
 SHOWOBJS := $(OBJS) build/src/tvctl.o build/tools/preview.o
-DATED := $(wildcard $(SHOWOBJS) $(DOOMOBJS) build/flags.show build/flags.doom bc101 tvctl fbdoom build/preview)
-SIZED := $(wildcard $(SHOWOBJS) $(DOOMOBJS) $(SHOWOBJS:.o=.d))
+BINS := bc101 tvctl fbdoom build/preview
+DATED := $(wildcard $(SHOWOBJS) $(DOOMOBJS) build/flags.show build/flags.doom $(BINS))
+SIZED := $(wildcard $(SHOWOBJS) $(DOOMOBJS) $(SHOWOBJS:.o=.d) $(BINS))
 LATER := $(if $(DATED),$(shell now=$$(mktemp) || { echo no-clock; exit; }; find $(DATED) -newer "$$now"; rm -f "$$now"))
 EMPTY := $(if $(SIZED),$(patsubst %.d,%.o,$(shell find $(SIZED) -size 0)))
 NODEPS := $(filter-out $(patsubst %.d,%.o,$(wildcard $(SHOWOBJS:.o=.d))),$(wildcard $(SHOWOBJS)))

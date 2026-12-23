@@ -214,6 +214,22 @@ SH
   [ "$(compiled)" = third_party/fbdoom/dummy.c ] # an empty Doom object
 }
 
+@test "an empty binary is linked again" {
+  cp -a . "$BATS_TEST_TMPDIR/bin"
+  cd "$BATS_TEST_TMPDIR/bin"
+  echo stand-in > fbdoom
+  for bin in bc101 tvctl fbdoom build/preview; do
+    run make -n "$bin"
+    [[ $output != *" -o "* ]] || { echo "$bin is not current to begin with"; return 1; }
+    : > "$bin" # newer than its objects, as after a power cut once the clock is right
+    run make -n "$bin"
+    [ "$status" -eq 0 ]
+    [[ $output == *" -o $bin.tmp "* ]] || { echo "$bin: $output"; return 1; }
+    [[ $output != *FORCE* ]] || { echo "$bin: $output"; return 1; } # not a file to link
+    echo stand-in > "$bin"
+  done
+}
+
 # files: every file of the tree with its time
 files() { find . -type f -printf '%p %T@\n' | LC_ALL=C sort; }
 
