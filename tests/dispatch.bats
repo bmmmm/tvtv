@@ -362,13 +362,13 @@ C
   [[ $output == *"social mode <name>"* ]]
 }
 
-@test "pixel, dem0 and text are the show's names: no visual takes them" {
+@test "pixel, dem0, text and teletext are the show's names: no visual takes them" {
   # an older show that does not list them yet: refused all the same, before anything is written
   mkdir -p "$T/old"
   printf '#!/bin/sh\necho " 1 boot       10s loop"\n' > "$T/old/bc101"
   chmod +x "$T/old/bc101"
   local n
-  for n in pixel dem0 text; do
+  for n in pixel dem0 text teletext; do
     run tv alice upload "$n" < "$TVTV_HOME/src/scenes/black.c"
     [[ $status -eq 2 && $output == *"'$n' is a built-in scene"* ]] || { echo "$n: $output"; return 1; }
     TVTV_HOME="$T/old" run tv alice upload "$n" < "$TVTV_HOME/src/scenes/black.c"
