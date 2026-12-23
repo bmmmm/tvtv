@@ -237,7 +237,12 @@ static const char *slurp(const char *path, uint8_t *to, size_t max, size_t *n) {
     while (len < max) {
         ssize_t r = read(fd, to + len, max - len);
         if (r < 0 && errno == EINTR) continue;
-        if (r <= 0) break;
+        if (r < 0) {
+            const char *why = strerror(errno);
+            close(fd);
+            return why;
+        }
+        if (!r) break;
         len += (size_t)r;
     }
     close(fd);
@@ -280,8 +285,11 @@ int pages_poll(int force) {
     const char *path = pages_path();
     struct stat st;
     if (stat(path, &st)) {
-        if (have) fprintf(stderr, "pages: %s: %s; the channel goes blank\n", path, strerror(errno));
-        snprintf(error, sizeof error, "%s", strerror(errno));
+        // no file is the normal state without the guest; anything else is said, once
+        const char *why = strerror(errno);
+        if (have || (errno != ENOENT && strcmp(error, why)))
+            fprintf(stderr, "pages: %s: %s; the channel goes blank\n", path, why);
+        snprintf(error, sizeof error, "%s", why);
         have = 0;
         seen.valid = 0;
         return took;
@@ -289,18 +297,19 @@ int pages_poll(int force) {
     if (seen.valid && seen.dev == st.st_dev && seen.ino == st.st_ino && seen.size == st.st_size &&
         seen.sec == MTIME(st).tv_sec && seen.nsec == MTIME(st).tv_nsec)
         return took;
+    size_t n = 0;
+    const char *err = slurp(path, raw[!cur], sizeof raw[0], &n);
+    if (err) { // tried again at the next look, as a chmod shows in none of the fields; said once
+        seen.valid = 0;
+        if (strcmp(error, err)) turned_down(err);
+        return took;
+    }
     seen.valid = 1;
     seen.dev = st.st_dev;
     seen.ino = st.st_ino;
     seen.size = st.st_size;
     seen.sec = MTIME(st).tv_sec;
     seen.nsec = MTIME(st).tv_nsec;
-    size_t n = 0;
-    const char *err = slurp(path, raw[!cur], sizeof raw[0], &n);
-    if (err) {
-        turned_down(err);
-        return took;
-    }
     check_start(&job, &snap[!cur], raw[!cur], n);
     busy = 1;
     return force ? run_check(1) : took;

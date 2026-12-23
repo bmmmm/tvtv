@@ -103,6 +103,11 @@ testpage() {
   python3 tests/mkpages.py "$T/nocode.bin" - <<< '{"code": "\u0000\u0000\u0000\u0000\u0000\u0000", "pages": [{"number": 100}]}'
   run "$CHECK" "$T/nocode.bin"
   [ "$output" = "ok written=1800000000 state=1 count=1 composed=0 code=-" ]
+  # the ends of the ranges are in them
+  python3 tests/mkpages.py "$T/ends.bin" - <<< '{"written_at": 253402300799, "code": "09AHJZ", "pages": [
+    {"number": 100, "sub": 1, "dwell": 5}, {"number": 899, "sub": 99, "dwell": 120}]}'
+  run "$CHECK" "$T/ends.bin"
+  [ "$output" = "ok written=253402300799 state=1 count=2 composed=0 code=09AHJZ" ]
 }
 
 @test "every rule of the snapshot turns the file down, each with its reason" {
@@ -122,6 +127,9 @@ state-4 state is unknown
 reserved-25 reserved byte is not zero
 reserved-63 reserved byte is not zero
 code-letter code is malformed or does not fit the state
+code-letter-i code is malformed or does not fit the state
+code-letter-l code is malformed or does not fit the state
+code-letter-o code is malformed or does not fit the state
 code-lower code is malformed or does not fit the state
 code-short code is malformed or does not fit the state
 code-first-nul code is malformed or does not fit the state
@@ -201,12 +209,19 @@ EOF
   mkfifo "$T/fifo"
   mkdir -p "$T/dir"
   ln -sfn "$T/full.bin" "$T/link"
+  local want="none not a regular file"
   for p in "$T/fifo" "$T/dir" /dev/zero "$T/link"; do
+    [[ $p != */link ]] || want="none Too many levels of symbolic links"
     run timeout 5 "$CHECK" poll "$p"
     echo "$p: $output"
     [ "$status" -eq 0 ]
-    [[ ${lines[${#lines[@]} - 1]} == "none "* && ${lines[${#lines[@]} - 1]} != "none ok" ]]
+    [ "${lines[${#lines[@]} - 1]}" = "$want" ]
   done
+  # a path that cannot be looked at is said, a missing file is not: the guest may just not run
+  run "$CHECK" poll "$T/full.bin/x"
+  [[ $output == "pages: $T/full.bin/x: Not a directory; the channel goes blank"* ]]
+  run "$CHECK" poll "$T/nothing"
+  [ "$output" = "none No such file or directory" ]
   run timeout 5 "$CHECK" poll "$T/full.bin"
   [ "$output" = "1800000000 ok" ]
 }
@@ -221,7 +236,8 @@ EOF
   run "$CHECK" fuzz "$T/full.bin" 3000 101
   echo "$output"
   [ "$status" -eq 0 ]
-  [[ $output == "fuzz 3000 rounds, "*" passed" ]]
+  # some have to pass, or the check of what is readable never ran
+  [[ $output =~ ^fuzz\ 3000\ rounds,\ [1-9][0-9]*\ passed$ ]]
 }
 
 @test "only preview and the simulator can set the channel's clock" {
@@ -434,7 +450,9 @@ EOF
 
 @test "the show: channel 27, not in the default loop, and teletext is no visual's name" {
   local sock=$T/show.ctl
-  BC101_PAGES="$T/full.bin" ./bc101 -x -s "$sock" -t 60 > /dev/null 2> "$T/show.err" &
+  # the show has the real clock; 1.5 s of counter and 20 s of page tell that it read the file
+  python3 tests/mkpages.py "$T/now.bin" - <<< '{"written_at": '"$(date +%s)"', "pages": [{"number": 100, "dwell": 20}]}'
+  BC101_PAGES="$T/now.bin" ./bc101 -x -s "$sock" -t 60 > /dev/null 2> "$T/show.err" &
   local pid=$! ok=0
   for _ in $(seq 25); do ./tvctl -s "$sock" ping > /dev/null 2>&1 && break; sleep 0.2; done
   run ./tvctl -s "$sock" list
@@ -448,8 +466,7 @@ EOF
   run ./tvctl -s "$sock" status
   kill "$pid"
   [ "$ok" -eq 0 ]
-  # the real clock: a file from 2027 is no reception, the channel still runs
-  [[ $output == *"scene=teletext ch=27"*"dur=10.0 mode=hold"* ]]
+  [[ $output == *"scene=teletext ch=27"*"dur=21.5 mode=hold"* ]]
   mkdir -p "$T/vis"
   for n in teletext ok; do echo "// $n" > "$T/vis/$n.c"; done
   run sh tools/gen-visuals.sh "$T/vis"

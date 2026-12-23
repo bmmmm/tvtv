@@ -9,11 +9,11 @@
 // Fonts default to fonts/ in the current directory. On the Mac: sips -s format png x.bmp --out x.png
 // frames and probe call frame(t) once per time: scenes that build their state frame by frame
 // (stars, flowers, explode, matrix) need seq from 0. The sequencer's fade in and out is not applied.
-// The social channels (pixel, dem0, text) show the snapshot at $BC101_SOCIAL as on the Pi. For
+// The social channels (pixel, dem0, text) show the snapshot at $BC101_SOCIAL as on the Pi.
 // teletext shows the snapshot at $BC101_PAGES. $BC101_NOW (Unix seconds) stops its clock there,
 // so that an older file still shows and the pictures can be repeated; $BC101_PAGE picks the page
 // number it starts with. The show itself (bc101) has neither.
-// dem0, bench also prints the program's cost, the cell size the budget gave it and the VM's time
+// For dem0, bench also prints the program's cost, the cell size the budget gave it and the VM's time
 // per picture: on the Pi that is how $BC101_DEM0_BUDGET is calibrated (docs/remote.md).
 #include "dem0.h"
 #include "pages.h"
@@ -137,7 +137,12 @@ int main(int argc, char **argv) {
         pages_set_clock(preview_clock);
     }
     env = getenv("BC101_PAGE");
-    if (env && *env) teletext_seek(atoi(env));
+    if (env && *env) {
+        char *end;
+        long n = strtol(env, &end, 10);
+        if (*end || n < 100 || n > 899) { fprintf(stderr, "BC101_PAGE: not a page number: %s\n", env); return 1; }
+        teletext_seek((int)n);
+    }
     if (sc->init) sc->init();
     float dur = sc->length ? sc->length() : sc->dur;
 

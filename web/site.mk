@@ -88,7 +88,7 @@ sim-build:
 	@test -z "$$SNAPSHOT" || { test -f "$$SNAPSHOT" && test -s "$$SNAPSHOT"; } || \
 	  { echo "SNAPSHOT: no such file, or empty: $$SNAPSHOT" >&2; exit 1; }
 	@mkdir -p $(SIM)
-	cp "$${SNAPSHOT:-/dev/null}" $(SIM)/show.bin
+	cat "$${SNAPSHOT:-/dev/null}" > $(SIM)/show.bin
 	docker build --force-rm -f web/sim.Dockerfile -t tvtv-sim --iidfile build/sim.iid .
 	id=$$(docker create "$$(cat build/sim.iid)" true)&& { docker cp $$id:/bc101.js $(SIM)/ && docker cp $$id:/bc101.wasm $(SIM)/; \
 	  rc=$$?; docker rm $$id >/dev/null; exit $$rc; }

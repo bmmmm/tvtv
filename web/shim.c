@@ -26,13 +26,14 @@ static const Scene *scene_at(int i) {
 // ---------- the simulator's snapshot ----------
 
 // Teletext is offered only once a valid snapshot is there. The website never loads one. The
-// channel's clock then starts at the file's written_at and runs with the show.
+// channel's clock then starts at the file's written_at and runs with the show; the file is loaded
+// only once, so the clock starts over before it gets too old.
 static uint8_t snapshot[PAGES_SIZE + 1];
 static int have_pages;
 static double run_s; // seconds the show has run since the snapshot came
 static int64_t written_at;
 
-static int64_t sim_clock(void) { return written_at + (int64_t)run_s; }
+static int64_t sim_clock(void) { return written_at + (int64_t)fmod(run_s, PAGES_FRESH); }
 
 EMSCRIPTEN_KEEPALIVE uint8_t *web_snapshot_buf(void) { return snapshot; }
 

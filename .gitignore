@@ -6,6 +6,8 @@
 /fbdoom
 /build/
 /fonts/
+# teletext snapshots for `make sim SNAPSHOT=<file>`: real content, never in this public repo
+*.bin
 # uploaded visuals are device state, not source (tools/tv-dispatch)
 /visuals/
 __pycache__/

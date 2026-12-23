@@ -68,9 +68,11 @@ createBC101().then(async first => {
       return { px: Buffer.from(m.HEAPU8.slice(p, p + W * H * 4)), worst };
     };
     const without = await draw(null), with_ = await draw(snapshot);
-    const ok = !with_.px.equals(without.px) && with_.worst < 20;
+    let lit = 0;
+    for (let j = 0; j < with_.px.length; j += 4) if (with_.px[j] | with_.px[j + 1] | with_.px[j + 2]) lit++;
+    const ok = lit > 0 && !with_.px.equals(without.px) && with_.worst < 20;
     if (!ok) bad++;
-    console.log(`${ok ? "ok  " : "FAIL"} teletext  worst ${with_.worst.toFixed(2).padStart(6)} ms  ${with_.px.equals(without.px) ? "same picture as without" : "differs from"} the snapshot-less one`);
-  }
+    console.log(`${ok ? "ok  " : "FAIL"} teletext  worst ${with_.worst.toFixed(2).padStart(6)} ms  ${String(Math.round(100 * lit / (W * H))).padStart(3)} % lit, ${with_.px.equals(without.px) ? "same picture as without" : "differs from"} the snapshot-less one`);
+  } else console.log("skip teletext  no snapshot given");
   process.exit(bad ? 1 : 0);
 });
