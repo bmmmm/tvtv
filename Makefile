@@ -1,6 +1,9 @@
 # Build on the Pi: `make` produces ./bc101 and the fonts it needs.
 # From a workstation use scripts/deploy.sh, which syncs and runs this remotely.
 CFLAGS  ?= -O2 -Wall
+INCLUDES := -Isrc
+# dem0 is float32 to the bit, see below.
+DEM0FLAGS := -ffp-contract=off
 LDLIBS  := -lm
 FONTSRC := /usr/share/consolefonts
 
@@ -28,23 +31,32 @@ bc101: $(OBJS)
 tvctl: build/src/tvctl.o build/src/ctl.o build/src/remote.o
 	$(CC) -o $@.tmp $^ $(LDLIBS) && mv $@.tmp $@
 
-build/%.o: %.c src/core.h src/scenes.h src/social.h src/dem0.h src/pages.h src/teletext-font.h Makefile
+# A show object depends on its source, the headers the compiler saw in it (build/**.d, included
+# below) and the compiler and flags (build/flags.show), not on this file. The .d is renamed before
+# the object: after a crash in between, the old object is rebuilt once more, never taken as current.
+COMPILE = $(CC) $(CFLAGS) $(INCLUDES) -MMD -MP -MF $(@:.o=.d).tmp -MT $@ -c -o $@.tmp $< && \
+	mv $(@:.o=.d).tmp $(@:.o=.d) && mv $@.tmp $@
+
+build/%.o: %.c build/flags.show
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -Isrc -c -o $@.tmp $< && mv $@.tmp $@
+	$(COMPILE)
 
 # dem0 is float32 to the bit (docs/remote.md, "Social channels"): no fused multiply-add, which
 # rounds once where dem0 rounds twice, on a CPU that has one.
-build/src/dem0.o: override CFLAGS += -ffp-contract=off
+build/src/dem0.o: override CFLAGS += $(DEM0FLAGS)
 
-# Regenerated on every run, but only replaced when it changed, so nothing relinks needlessly;
-# a removed visual (or a removed directory) therefore drops out of the table as well.
-build/visuals.c: tools/gen-visuals.sh FORCE
+# Regenerated only when the table would differ (FORCE, see the stamps below), so nothing relinks
+# needlessly; a removed visual (or a removed directory) therefore drops out of the table as well.
+ifneq ($(shell LC_ALL=C sh tools/gen-visuals.sh $(VISUALS) 2>/dev/null | cmp -s - build/visuals.c || echo differs),)
+build/visuals.c: FORCE
+endif
+build/visuals.c:
 	@mkdir -p build
 	@LC_ALL=C sh tools/gen-visuals.sh $(VISUALS) > $@.tmp && { cmp -s $@.tmp $@ && rm -f $@.tmp || mv $@.tmp $@; }
 FORCE:
 
-build/visuals.o: build/visuals.c src/core.h src/scenes.h Makefile
-	$(CC) $(CFLAGS) -Isrc -c -o $@.tmp $< && mv $@.tmp $@
+build/visuals.o: build/visuals.c build/flags.show
+	$(COMPILE)
 
 # Doom on the framebuffer, started by the remote (tools/tv-dispatch: doom). Vendored, see
 # third_party/fbdoom/ORIGIN; its own Makefile is not used. Its warnings are upstream's.
@@ -66,9 +78,27 @@ fbdoom: $(DOOMOBJS)
 	$(CC) -o $@.tmp $^ -lm && mv $@.tmp $@
 
 # a static pattern rule: beats the generic build/%.o above in every make version
-$(DOOMOBJS): build/$(DOOMDIR)/%.o: $(DOOMDIR)/%.c $(wildcard $(DOOMDIR)/*.h) Makefile
+$(DOOMOBJS): build/$(DOOMDIR)/%.o: $(DOOMDIR)/%.c $(wildcard $(DOOMDIR)/*.h) build/flags.doom
 	@mkdir -p $(dir $@)
 	$(CC) $(DOOMFLAGS) -c -o $@.tmp $< && mv $@.tmp $@
+
+# What decides an object besides its files: the compiler and the flags, each set written to a stamp
+# that the objects depend on. A stamp gets FORCE only when it differs from what make has now: an
+# unchanged one keeps its time, and make -n is right without writing anything. A flag written into a
+# recipe instead of one of these variables goes unnoticed.
+SHOWSTAMP := $(strip $(CC) $(CFLAGS) $(INCLUDES) $(DEM0FLAGS))
+DOOMSTAMP := $(strip $(CC) $(DOOMFLAGS))
+build/flags.show: STAMP := $(SHOWSTAMP)
+build/flags.doom: STAMP := $(DOOMSTAMP)
+ifneq ($(strip $(shell cat build/flags.show 2>/dev/null)),$(SHOWSTAMP))
+build/flags.show: FORCE
+endif
+ifneq ($(strip $(shell cat build/flags.doom 2>/dev/null)),$(DOOMSTAMP))
+build/flags.doom: FORCE
+endif
+build/flags.show build/flags.doom:
+	@mkdir -p build
+	@printf '%s\n' '$(subst ','\'',$(STAMP))' > $@.tmp && mv $@.tmp $@
 
 # Offscreen renderer and benchmark, see tools/preview.c; builds on the Mac too (no fbdev).
 preview: build/preview
@@ -88,6 +118,9 @@ clean:
 	rm -rf build bc101 tvctl fbdoom fonts
 
 .PHONY: all clean preview FORCE
+
+# The headers of every show object, as the compiler wrote them down at its last build.
+-include $(patsubst %.o,%.d,$(OBJS) build/src/tvctl.o build/tools/preview.o)
 
 # Website (GitHub Pages), needs emcc, pandoc, typst: see web/site.mk. Optional, because
 # deploy.sh does not send web/ to the Pi and `make` there must not die on a missing file.
