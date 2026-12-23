@@ -17,6 +17,7 @@ case \$* in
   *'"\$USER"'*) printf deploy ;;
   *'"\$HOME"'*) printf /home/$PI_LOGIN ;;
   'test -e /etc/sudoers.d/tvtv-show') exit \${SUDO_RC:-0} ;;
+  'if [ -f '*) cat > /dev/null ;; # the dry run's unit diff reads the rendered unit
   'sudo tee '*) f=\${*#sudo tee }; f=\${f%% *}; cat > "$T/units/\${f##*/}" ;;
   'bash -s -- '*) cat > "$T/install.piped"; printf '%s\n' "\$4" > "$T/install.arg" ;;
 esac
@@ -29,8 +30,16 @@ SH
 @test "--setup: the copy goes to ~/tvtv-deploy/show-setup, with VERSION, and the command for it" {
   run scripts/deploy.sh --setup
   [ "$status" -eq 0 ]
-  [[ $(cat "$T/rsync.calls") == "-a --delete --rsync-path=mkdir -p tvtv-deploy/show-setup && rsync src slides system tools third_party Makefile "*"/VERSION pi-test:tvtv-deploy/show-setup/" ]]
+  [[ $(cat "$T/rsync.calls") == "-rlpc --delete --rsync-path=mkdir -p tvtv-deploy/show-setup && rsync src slides system tools third_party Makefile "*"/VERSION pi-test:tvtv-deploy/show-setup/" ]]
   [[ $output == *"sudo /home/$PI_LOGIN/tvtv-deploy/show-setup/tools/setup-remote.sh --deployer deploy && sudo rm -rf /home/$PI_LOGIN/tvtv-deploy/show-setup"* ]]
+}
+
+@test "deploy -n: rsync only lists, by content and with no source times, nothing is written" {
+  run scripts/deploy.sh -n
+  [ "$status" -eq 0 ]
+  [[ $(cat "$T/rsync.calls") == "-rlpcni --delete --rsync-path=sudo -u zapper rsync "*"/VERSION pi-test:/opt/tvtv/" ]]
+  [[ $output == *"tvtv-show.service: unchanged"* ]]
+  [ -z "$(ls "$T/units")" ]
 }
 
 @test "deploy: a Pi whose sudo rules predate tvtv-show is told to run --setup, nothing changes" {
@@ -44,7 +53,7 @@ SH
 @test "deploy: tree as zapper, both units rendered, our own install.sh piped with the tree" {
   run scripts/deploy.sh
   [ "$status" -eq 0 ]
-  [[ $(cat "$T/rsync.calls") == "-a --delete --rsync-path=sudo -u zapper rsync "*"/VERSION pi-test:/opt/tvtv/" ]]
+  [[ $(cat "$T/rsync.calls") == "-rlpc --delete --rsync-path=sudo -u zapper rsync "*"/VERSION pi-test:/opt/tvtv/" ]]
   grep -qx 'ExecStart=/opt/tvtv/bc101' "$T/units/tvtv-show.service"
   grep -qx 'User=zapper' "$T/units/tvtv-show.service"
   grep -qx 'ListenStream=/run/tvtv-show.sock' "$T/units/tvtv-show.socket"
@@ -62,6 +71,6 @@ SH
   TVTV_ENV=$T/settings run scripts/deploy.sh
   [ "$status" -eq 0 ]
   [[ $output == *"note: BC101_HOST is now TVTV_DEPLOY_HOST"* ]]
-  [[ $(cat "$T/rsync.calls") == "-a --delete --rsync-path=sudo -u tv2 rsync "*" old-pi:/opt/other/" ]]
+  [[ $(cat "$T/rsync.calls") == "-rlpc --delete --rsync-path=sudo -u tv2 rsync "*" old-pi:/opt/other/" ]]
   grep -qx 'User=tv2' "$T/units/tvtv-show.service"
 }

@@ -29,6 +29,8 @@ STAGE=tvtv-deploy/show-setup            # in the deploying login's home (docs/pi
 # In system/, installed to /etc/systemd/system/. The socket first: the service requires it.
 UNITS=(tvtv-show.socket tvtv-show.service)
 PARTS=(src slides system tools third_party Makefile)
+# rsync goes by content (-c) and keeps no source times (no -t): a changed file gets the time of
+# its transfer, newer than any object on the Pi, so make compiles it; an unchanged one keeps its own.
 cd "$(dirname "$0")/.."
 
 render_unit() { sed "s|@TVTV_HOME@|$DIR|g; s|@TVTV_USER@|$USER_REMOTE|g" "system/$1"; }
@@ -41,7 +43,7 @@ git describe --always --dirty --tags 2> /dev/null > "$ver/VERSION" || echo unkno
 case "${1:-}" in
   "") ;;
   -n)
-    rsync -ani --delete --rsync-path="$RSYNC_PATH" "${PARTS[@]}" "$ver/VERSION" "$HOST:$DIR/"
+    rsync -rlpcni --delete --rsync-path="$RSYNC_PATH" "${PARTS[@]}" "$ver/VERSION" "$HOST:$DIR/"
     for u in "${UNITS[@]}"; do
       rc=0
       f=/etc/systemd/system/$u
@@ -61,7 +63,7 @@ case "${1:-}" in
     home=$(ssh "$HOST" 'printf %s "$HOME"' < /dev/null)
     # The path comes from the other machine: only a plain one is used.
     [[ $home =~ ^/[A-Za-z0-9_./-]+$ ]] || { echo "unexpected home directory on $HOST: $home" >&2; exit 1; }
-    rsync -a --delete --rsync-path="mkdir -p $STAGE && rsync" "${PARTS[@]}" "$ver/VERSION" "$HOST:$STAGE/"
+    rsync -rlpc --delete --rsync-path="mkdir -p $STAGE && rsync" "${PARTS[@]}" "$ver/VERSION" "$HOST:$STAGE/"
     cmd="sudo $home/$STAGE/tools/setup-remote.sh --deployer $deployer && sudo rm -rf $home/$STAGE"
     if [[ -n ${TVTV_SETUP_HOST:-} ]]; then
       # shellcheck disable=SC2029 # $cmd is meant to expand locally
@@ -90,7 +92,7 @@ if ! ssh "$HOST" "test -e /etc/sudoers.d/tvtv-show" < /dev/null; then
   exit 1
 fi
 # Only tracked parts travel; build/, fonts/, visuals/ and the binaries stay on the Pi.
-rsync -a --delete --rsync-path="$RSYNC_PATH" "${PARTS[@]}" "$ver/VERSION" "$HOST:$DIR/"
+rsync -rlpc --delete --rsync-path="$RSYNC_PATH" "${PARTS[@]}" "$ver/VERSION" "$HOST:$DIR/"
 for u in "${UNITS[@]}"; do
   # shellcheck disable=SC2029 # $u is meant to expand locally
   render_unit "$u" | ssh "$HOST" "sudo tee /etc/systemd/system/$u >/dev/null"
