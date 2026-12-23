@@ -448,7 +448,34 @@ EOF
 
 # ---------- the show ----------
 
-@test "the show: channel 27, not in the default loop, and teletext is no visual's name" {
+# first_scene <file> [arg...]: what a show with this snapshot puts on first
+first_scene() {
+  local sock=$T/first.$RANDOM file=$1 pid s=
+  shift
+  BC101_PAGES=$file ./bc101 -x -s "$sock" -t 30 "$@" > /dev/null 2>&1 &
+  pid=$!
+  for _ in $(seq 25); do
+    s=$(./tvctl -s "$sock" status 2> /dev/null) && [[ $s == *scene=* ]] && break
+    sleep 0.2
+  done
+  kill "$pid"
+  [[ $s =~ scene=([a-z0-9_]+) ]] && echo "${BASH_REMATCH[1]}"
+}
+
+@test "the show: teletext is last in the default loop, while there are fresh pages; a choice replaces the loop" {
+  python3 tests/mkpages.py "$T/lnow.bin" - <<< '{"written_at": '"$(date +%s)"', "pages": [{"number": 100}]}'
+  python3 tests/mkpages.py "$T/lpause.bin" - <<< '{"written_at": '"$(date +%s)"', "state": 2, "code": "\u0000\u0000\u0000\u0000\u0000\u0000"}'
+  python3 tests/mkpages.py "$T/lold.bin" - <<< '{"written_at": '"$(($(date +%s) - 1000))"', "pages": [{"number": 100}]}'
+  # -r starts the loop at a position: 22 comes after 19 scenes and 3 social channels
+  [ "$(first_scene "$T/lnow.bin" -r 22:0:-1)" = teletext ]
+  [ "$(first_scene "$T/lnow.bin" -r 19:0:-1)" = teletext ] # the social channels have nothing
+  [ "$(first_scene "$T/lpause.bin" -r 22:0:-1)" = boot ]
+  [ "$(first_scene "$T/lold.bin" -r 22:0:-1)" = boot ]
+  [ "$(first_scene "$T/nothing" -r 22:0:-1)" = boot ]
+  [ "$(first_scene "$T/nothing" 27 herz plasma)" = herz ]
+}
+
+@test "the show: channel 27, and teletext is no visual's name" {
   local sock=$T/show.ctl
   # the show has the real clock; 1.5 s of counter and 20 s of page tell that it read the file
   python3 tests/mkpages.py "$T/now.bin" - <<< '{"written_at": '"$(date +%s)"', "pages": [{"number": 100, "dwell": 20}]}'

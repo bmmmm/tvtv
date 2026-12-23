@@ -22,8 +22,10 @@
 // something to show. When something new arrives and the bridge asks for it, the show plays its
 // channel once, but only from auto, never while another process has the screen, and at most
 // every 20 s.
+// Teletext, 27, comes last in the default loop, and only while there are fresh pages (pages.h).
 #include "core.h"
 #include "ctl.h"
+#include "pages.h"
 #include "remote.h"
 #include "scenes.h"
 #include "social.h"
@@ -89,17 +91,23 @@ static unsigned long self_inode(void) {
     return stat("/proc/self/exe", &st) ? 0 : (unsigned long)st.st_ino;
 }
 
-// The default loop: the loop's scenes, then the social channels.
+// The default loop: the loop's scenes, then the social channels and teletext.
 static void default_loop(void) {
     S.nsel = 0;
     for (int k = 0; k < scene_nloop; k++) S.sel[S.nsel++] = scene_loop[k];
     for (int k = 0; k < scene_nsocial; k++) S.sel[S.nsel++] = scene_social[k];
+    S.sel[S.nsel++] = &scene_teletext;
 }
 
 // A social channel is in the loop only if the snapshot puts it there and it has something to
 // show: the pixel wall and the text page always (empty, they invite), the programs if there are.
+// Teletext is in it only with pages to show, not for KEIN EMPFANG or SENDEPAUSE.
 static int left_out(const Scene *sc) {
     int ch = scene_channel(sc);
+    if (ch == CH_TELETEXT) {
+        const Pages *p = pages_current();
+        return !p || !p->count;
+    }
     if (ch < CH_SOCIAL || ch >= CH_SOCIAL + scene_nsocial) return 0;
     const Social *so = social_get();
     if (!so) return 1;
@@ -121,6 +129,7 @@ static int loop_next(void) {
 static const Scene *pick(void) {
     if (S.mode == M_HOLD) return S.pin;
     if (S.mode == M_ONCE) { S.once_playing = 1; return S.pin; }
+    pages_poll(1); // between two scenes, the whole check at once: a slice per scene would take the loop minutes
     int i = loop_next();
     S.li = (i + 1) % S.nsel;
     return S.sel[i];
