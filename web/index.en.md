@@ -2,9 +2,9 @@
 lang: en
 title: tvtv
 pagetitle: "tvtv: a demoscene show for a tube TV, computed live on a Raspberry Pi 1"
-description: "Seventeen demoscene scenes for a PAL tube TV, every pixel computed live in C on a Raspberry Pi 1. This page runs the same code in your browser."
+description: "Nineteen demoscene scenes for a PAL tube TV, every pixel computed live in C on a Raspberry Pi 1. This page runs the same code in your browser."
 eyebrow: "bitcircus101 · Raspberry Pi 1 · 360 × 288 · PAL 50 Hz"
-subtitle: "A demoscene show for an old tube TV, computed live on a Raspberry Pi 1 from 2012: one core, 700 MHz, no image files. Seventeen scenes loop forever, plus two slide decks that explain how it all works. This page runs the very same C code, compiled to WebAssembly."
+subtitle: "A demoscene show for an old tube TV, computed live on a Raspberry Pi 1 from 2012: one core, 700 MHz, no image files. Nineteen scenes loop forever, plus two slide decks that explain how it all works. This page runs the very same C code, compiled to WebAssembly."
 alt-href: index.de.html
 alt-lang: de
 alt-label: Deutsch
@@ -45,7 +45,7 @@ Budget
 :   50 frames a second leave 20 milliseconds per picture. Everything expensive, sines, angles, distances, is computed once into tables; a frame only looks things up and adds.
 
 Code
-:   About 2,500 lines of C: 19 scene files, a core, a sequencer, and two slide decks that are plain text. This page runs them unchanged; a 70-line shim stands in for the framebuffer. GPL-3.0 for the code, CC-BY-4.0 for the texts.
+:   About 2,500 lines of C: 25 scene files, a core, a sequencer, and two slide decks that are plain text. This page runs them unchanged; a 70-line shim stands in for the framebuffer. GPL-3.0 for the code, CC-BY-4.0 for the texts.
 :::
 
 ## How it works
