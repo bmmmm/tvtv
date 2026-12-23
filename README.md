@@ -155,6 +155,10 @@ English and German. On top of the C toolchain it needs [Emscripten](https://emsc
 one second of every scene under node and fails if one draws nothing. The `pages` workflow runs
 the same build on GitHub and deploys `main` to GitHub Pages.
 
+To watch the player locally, `make sim` builds it from the same sources in a Docker container
+and serves it on <http://127.0.0.1:8101/> until Ctrl-C (another port: `make sim SIM_PORT=8200`).
+It needs Docker, python3 and make, no fonts and no Emscripten; `make check-sim` also needs node.
+
 ## Adding a scene
 
 1. Create `src/scenes/<name>.c` ending in

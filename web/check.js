@@ -1,15 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Smoke test for the WebAssembly build: loads bc101.js under Node, plays one second of every
 // scene after one warm-up frame and fails if a scene draws nothing or a frame takes longer than
-// the Pi's 20 ms budget (which on a workstation means something is badly wrong).
+// the Pi's 20 ms budget (which on a workstation means something is badly wrong). Also fails if a
+// scene defined in src/scenes/ is not registered; standby and the social channels stay off the web.
 //   node web/check.js build/site/bc101.js
-const createBC101 = require(require("path").resolve(process.argv[2]));
-createBC101().then(m => {
-  const name = m.cwrap("web_scene_name", "string", ["number"]), start = m.cwrap("web_start", null, ["number", "number"]);
-  const step = m.cwrap("web_step", "number", ["number"]), W = m._web_w(), H = m._web_h();
-  if (m._web_init() !== 0) throw new Error("fonts did not load");
+const fs = require("fs"), path = require("path");
+const createBC101 = require(path.resolve(process.argv[2]));
+const OFF_WEB = ["black", "pixel", "dem0", "text"];
+const dir = path.join(__dirname, "..", "src", "scenes");
+const defined = fs.readdirSync(dir).filter(f => f.endsWith(".c")).flatMap(f =>
+  [...fs.readFileSync(path.join(dir, f), "utf8").matchAll(/^const Scene scene_\w+\s*=\s*\{\s*"([^"]+)"/gm)].map(x => x[1]));
+if (!defined.length) throw new Error("no scene definitions found in " + dir);
+createBC101().then(async first => {
+  const name = first.cwrap("web_scene_name", "string", ["number"]), W = first._web_w(), H = first._web_h();
+  const count = first._web_scene_count();
   let bad = 0;
-  for (let i = 0; i < m._web_scene_count(); i++) {
+  const registered = new Set(Array.from({ length: count }, (_, i) => name(i)));
+  for (const n of defined)
+    if (!OFF_WEB.includes(n) && !registered.has(n)) { bad++; console.log(`FAIL ${n.padEnd(9)} defined but not registered`); }
+  for (let i = 0; i < count; i++) {
+    // a fresh module each: the last scene's picture would pass for one that draws nothing
+    const m = await createBC101();
+    const start = m.cwrap("web_start", null, ["number", "number"]), step = m.cwrap("web_step", "number", ["number"]);
+    if (m._web_init() !== 0) throw new Error("fonts did not load");
     start(i, 1);
     step(0.02); // the first frame also pays for the JIT (36 ms on a cold runner): drawn, not timed
     let p = 0, worst = 0;

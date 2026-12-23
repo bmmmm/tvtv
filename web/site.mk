@@ -75,4 +75,26 @@ $(SITE):
 check-site: $(SITE)/bc101.js
 	$(NODE) web/check.js $<
 
-.PHONY: site check-site
+# Local simulator: the same player, built in a container (web/sim.Dockerfile), so the host needs
+# Docker instead of emcc and its build/*.o never meet Linux ones. A failed build stops make before
+# anything is served. Uploaded visuals are not included.
+SIM      := build/sim
+SIM_PORT ?= 8101
+
+sim-build:
+	docker build --force-rm -f web/sim.Dockerfile -t tvtv-sim .
+	@mkdir -p $(SIM)
+	id=$$(docker create tvtv-sim true) && { docker cp $$id:/bc101.js $(SIM)/ && docker cp $$id:/bc101.wasm $(SIM)/; \
+	  rc=$$?; docker rm $$id >/dev/null; exit $$rc; }
+	cp web/player.js web/style.css web/favicon.svg $(SIM)/
+	cp web/sim.html $(SIM)/index.html
+
+# Foreground until Ctrl-C, loopback only.
+sim: sim-build
+	@echo "tvtv simulator: http://127.0.0.1:$(SIM_PORT)/  (Ctrl-C stops)"
+	python3 -m http.server $(SIM_PORT) --bind 127.0.0.1 --directory $(SIM)
+
+check-sim: sim-build
+	$(NODE) web/check.js $(SIM)/bc101.js
+
+.PHONY: site check-site sim-build sim check-sim
