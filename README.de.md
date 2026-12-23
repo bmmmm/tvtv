@@ -158,6 +158,11 @@ Englisch. Zusätzlich zur C-Toolchain braucht das [Emscripten](https://emscripte
 unter node eine Sekunde jeder Szene und schlägt fehl, wenn eine nichts zeichnet. Der Workflow
 `pages` macht denselben Build auf GitHub und veröffentlicht `main` auf GitHub Pages.
 
+Zum Ansehen des Players auf dem eigenen Rechner baut `make sim` ihn aus denselben Quellen in
+einem Docker-Container und liefert ihn bis Ctrl-C unter <http://127.0.0.1:8101/> aus (anderer
+Port: `make sim SIM_PORT=8200`). Nötig sind Docker, python3 und make, keine Fonts und kein
+Emscripten; `make check-sim` braucht zusätzlich node.
+
 ## Eine Szene hinzufügen
 
 1. `src/scenes/<name>.c` anlegen, am Ende

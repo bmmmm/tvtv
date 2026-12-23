@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The local simulator page (`make sim`): the website's player without pandoc. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>tvtv simulator</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header class="site">
+  <h1>tvtv simulator</h1>
+</header>
+<div class="tv"><canvas id="tv" aria-label="the show, live"></canvas></div>
+<div class="console">
+  <button id="play" type="button">Pause</button>
+  <select id="scene" data-all="whole show" aria-label="scene"></select>
+  <label><input id="wide" type="checkbox" checked> 2×</label>
+  <label><input id="crt" type="checkbox" checked> CRT</label>
+  <span id="readout" class="readout"></span>
+  <span class="budget" title="frame time against the 20 ms budget"><i id="budget"></i></span>
+</div>
+<p class="hint">Space pauses, N skips ahead. Scenes marked · are not in the loop.</p>
+</main>
+<script src="bc101.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

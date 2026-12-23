@@ -1,0 +1,11 @@
+# Allowlist for web/sim.Dockerfile (make sim): nothing else (.env, .git, local files) enters
+# the build context.
+*
+!Makefile
+!src/*.c
+!src/*.h
+!src/scenes/*.c
+!slides/*.txt
+!tools/gen-visuals.sh
+!web/site.mk
+!web/shim.c
