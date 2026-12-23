@@ -247,7 +247,7 @@ remove() {
   [[ -f $TVTV_HOME/visuals/$name.c ]] || die 1 "no visual '$name' (ssh zapper list)"
   # if it is on air, move on first; the restart then has nothing to resume (and asking a show
   # that is off would switch it on)
-  if ! show_off && ctl status 2>/dev/null | grep -q "^scene=$name "; then
+  if ! show_off && grep -q "^scene=$name " < <(ctl status 2>/dev/null); then
     ctl next > /dev/null 2>&1 || true
     sleep 1
   fi

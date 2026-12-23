@@ -232,7 +232,7 @@ cmd_check() {
     is_claimed "$x" "${claimed[@]}" || problem "unclaimed: $x (no list in $DB names it)"
   done
   for x in "${LEGACY[@]}"; do [[ ! -e $(p "$x") ]] || problem "left over from before docs/pi.md: $x (run tvtv's setup again)"; done
-  if grep -A1 '^# tvtv: the USB stick' "$(p /etc/fstab)" 2> /dev/null | grep -qE '^/dev/sda1[[:space:]]+/mnt[[:space:]]'; then
+  if grep -qE '^/dev/sda1[[:space:]]+/mnt[[:space:]]' < <(grep -A1 '^# tvtv: the USB stick' "$(p /etc/fstab)" 2> /dev/null); then
     problem "left over: the stick's old /mnt line in /etc/fstab (run tvtv's setup again)"
   fi
   while IFS= read -r x; do problem "left over: $x (tvtv-pi clean)"; done < <(staging "${OLD_STAGE_GLOBS[@]}")

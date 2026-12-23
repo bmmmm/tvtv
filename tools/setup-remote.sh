@@ -113,7 +113,7 @@ if ((${#old[@]})); then
   echo "moved over: ${old[*]} are gone, the show is tvtv-show now"
 fi
 # the stick's old line: only the one under the setup's own comment, never a line of a person's
-if grep -A1 '^# tvtv: the USB stick' /etc/fstab | grep -qE '^/dev/sda1[[:space:]]+/mnt[[:space:]]'; then
+if grep -qE '^/dev/sda1[[:space:]]+/mnt[[:space:]]' < <(grep -A1 '^# tvtv: the USB stick' /etc/fstab); then
   systemctl stop mnt.automount 2> /dev/null || true
   if mountpoint -q /mnt && ! umount /mnt; then
     echo "warning: /mnt is busy; the old stick comes off it at the next reboot" >&2
