@@ -85,7 +85,7 @@ ctl() { ./bc101 ctl -s "$SOCK" "$@"; }
 @test "log lists the channels played so far" {
   run ctl log
   [ "$status" -eq 0 ]
-  [[ $output == *" 7 plasma "*"fps"* ]]
+  [[ $output =~ " 7 plasma "\ *[0-9.]+" fps  avg "\ *[0-9.]+"  worst "\ *[0-9.]+" ms  "[0-9]+/[0-9]+" late" ]]
 }
 
 @test "ctl without a show says so" {
@@ -216,4 +216,68 @@ fps() { ctl status | grep -o 'fps=[0-9.]*' | cut -d= -f2; }
   kill "$pid"
   wait "$pid" 2> /dev/null || true
   [ -S "$s" ] # systemd's socket: the show leaves it in place
+}
+
+# A show of its own, with a visual that sleeps 30 ms in three frames of four. Which frames are
+# late follows from their number, so nothing here depends on how loaded the box is, except that
+# one of the other frames per play has to be on time.
+@test "log and anim.log count the late frames and average the frame times" {
+  local d=$BATS_TEST_TMPDIR/show
+  mkdir -p "$d/vis"
+  cp -a Makefile src tools build fonts "$d/"
+  cat > "$d/vis/slow.c" <<'C'
+#include "scenes.h"
+#include <time.h>
+
+static int n;
+static void init(void) { n = 0; }
+static void frame(float t, float dt) {
+    (void)t, (void)dt;
+    struct timespec ts = {0, 30000000};
+    if (++n % 4) nanosleep(&ts, NULL);
+}
+const Scene scene_slow = {"slow", 2.0f, init, frame, 0};
+C
+  make -s -C "$d" VISUALS=vis bc101
+  local s=$d/ctl
+  RUNTIME_DIRECTORY=$d "$d/bc101" -x -s "$s" -t 120 black > /dev/null 2>&1 &
+  ACT_PID=$!
+  for _ in $(seq 50); do [ -S "$s" ] && break; sleep 0.2; done
+  local play
+  for play in 1 2; do # two plays: the channel's figures are sums over both
+    "$d/bc101" ctl -s "$s" play slow 2 > /dev/null
+    for _ in $(seq 150); do
+      [ "$(grep -c '^slow ' "$d/anim.log")" -ge "$play" ] && break
+      sleep 0.2
+    done
+  done
+  run "$d/bc101" ctl -s "$s" log
+  [ "$status" -eq 0 ]
+  local total
+  total=$(grep '^30 slow ' <<< "$output")
+  # anim.log: name fps "fps" "avg" avg "worst" worst "ms" late/frames "late"; `log` has the
+  # channel in front. A frame's time is at least its sleep, their sum at most the scene's time.
+  { grep '^slow ' "$d/anim.log"; echo "${total#30 }"; } | awk '
+    function bad(why) { print why ": " $0; failed = 1 }
+    NF != 10 || $4 != "avg" || $10 != "late" { bad("format"); next }
+    {
+      split($9, a, "/"); late = a[1]; frames = a[2]; avg = $5; worst = $7
+      slept = frames - int(frames / 4)
+      if (worst < 30) bad("worst below a sleep")
+      if (avg > worst) bad("average above the worst")
+      if (avg * $2 > 1005) bad("average times fps above a second")
+    }
+    NR <= 2 {
+      if (late < slept) bad("a sleeping frame not counted as late")
+      if (late >= frames) bad("every frame late")
+      if (avg < 30 * slept / frames - 0.1) bad("average below what the sleeps add up to")
+      F += frames; L += late; S += avg * frames; if (worst > W) W = worst
+    }
+    NR == 3 {
+      if (frames != F || late != L) bad("frames or late not the sum of the two plays, " L "/" F)
+      d = avg * frames - S
+      if (d < -0.11 * F || d > 0.11 * F) bad("average not over both plays")
+      if (worst != W) bad("worst not the larger of the two plays")
+    }
+    END { if (NR != 3) { print "lines: " NR; failed = 1 }; exit failed }'
 }

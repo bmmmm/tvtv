@@ -100,7 +100,7 @@ That is the whole interface. `init()` runs once when the scene starts and precom
 
 The sequencer in [`main.c`](https://github.com/bmmmm/tvtv/blob/main/src/main.c) is a loop with four steps: the scene draws into the canvas, the fade scales the picture at the start and end of a scene, the blit copies the canvas into the framebuffer, and a sleep waits for the next 20 ms tick. The tick is an absolute time, not a relative delay: the program computes when the next frame is due and sleeps until then with `clock_nanosleep` and `TIMER_ABSTIME`, so a frame that finishes early does not drift the schedule. A frame that finishes late is followed by the next one immediately, and only when the program falls more than 100 ms behind does it give up and restart the schedule from now. The time step handed to a scene is capped at 50 ms, so a hiccup never makes a particle jump across the screen.
 
-Every scene gets a line in `/run/tvtv-show/anim.log` when it ends: its average frame rate and its worst frame in milliseconds. Those two numbers are the whole performance story of the show, and [chapter 5](#measurements-on-the-pi-1) is about them.
+Every scene gets a line in `/run/tvtv-show/anim.log` when it ends: its average frame rate, its average and its worst frame time in milliseconds, and how many of its frames were late, that is took longer than 20 ms. Those numbers are the whole performance story of the show, and [chapter 5](#measurements-on-the-pi-1) is about them.
 
 ### One pixel becomes two
 
@@ -172,7 +172,7 @@ The two decks live in [`slides/*.txt`](https://github.com/bmmmm/tvtv/tree/main/s
 
 The budget is 20 milliseconds per frame, and the Pi 1 has one core to spend it on; the program is the only thing drawing, but the kernel, the Wi-Fi stick and the occasional log line all share that core. Two instruments watch it.
 
-The first is the log the sequencer writes on the Pi: average frames per second and the worst frame per scene, measured on the real hardware, with the real framebuffer blit included. The scene that explains the cathode ray tube, the heaviest in the loop, holds 50.0 fps in the running show. Measured next to the show on the same core with the bench tool, its frames take 9 to 13 ms, leaving room for the blit and the kernel.
+The first is the log the sequencer writes on the Pi: per scene the average frames per second, the average and the worst frame time and the number of late frames, measured on the real hardware, with the real framebuffer blit included. The scene that explains the cathode ray tube, the heaviest in the loop, holds 50.0 fps in the running show. Measured next to the show on the same core with the bench tool, its frames take 9 to 13 ms, leaving room for the blit and the kernel.
 
 The second instrument is [`build/preview ... bench`](https://github.com/bmmmm/tvtv/blob/main/tools/preview.c), which renders a given number of frames off-line and reports the average and the worst. On a workstation its numbers say nothing about the Pi, they are 20 to 50 times smaller, but as a ratio between two versions of a scene they say everything: if a change doubles the frame time on the Mac, it doubles it on the Pi too.
 

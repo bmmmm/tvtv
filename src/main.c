@@ -52,8 +52,8 @@ typedef enum { M_AUTO, M_HOLD, M_ONCE } Mode;
 static const char *const mode_name[] = {"auto", "hold", "once"};
 
 typedef struct {
-    int frames;
-    double secs, worst;
+    int frames, late;      // late: frames that took longer than FRAME
+    double secs, sum, worst; // sum: of the frame times
 } Stat;
 
 static struct {
@@ -204,9 +204,13 @@ static void handle(int cfd, char *req, float t) {
         size_t l = (size_t)snprintf(out, sizeof out, "ok\n");
         for (int ch = 0; ch <= CH_MAX && l < sizeof out; ch++)
             if (S.st[ch].frames)
-                l += (size_t)snprintf(out + l, sizeof out - l, "%2d %-8s %5.1f fps  worst %5.1f ms  %d frames\n", ch,
+                // at most 78 columns for the zapper's info view on a terminal of 80, while the name
+                // has 8 characters and late/frames 22 digits
+                l += (size_t)snprintf(out + l, sizeof out - l,
+                                      "%2d %-8s %5.1f fps  avg %5.1f  worst %5.1f ms  %d/%d late\n", ch,
                                       scene_by_channel(ch)->name, S.st[ch].frames / S.st[ch].secs,
-                                      S.st[ch].worst * 1000, S.st[ch].frames);
+                                      S.st[ch].sum / S.st[ch].frames * 1000, S.st[ch].worst * 1000,
+                                      S.st[ch].late, S.st[ch].frames);
     } else if (!strcmp(a[0], "yield") && n == 2) {
         char *end;
         long pid = strtol(a[1], &end, 10);
@@ -380,8 +384,8 @@ int main(int argc, char **argv) {
         float dur = sc->length ? sc->length() : sc->dur;
         if (S.mode == M_ONCE && S.once > 0) dur = S.once;
         S.dur = dur;
-        double s0 = now(), prev = s0, next = s0, worst = 0;
-        int frames = 0, frames_cleared = 0;
+        double s0 = now(), prev = s0, next = s0, sum = 0, worst = 0;
+        int frames = 0, late = 0, frames_cleared = 0;
         S.s0 = s0;
         S.frames = 0;
         S.worst = 0;
@@ -446,6 +450,8 @@ int main(int argc, char **argv) {
                 }
             frames++;
             double ft = now() - tn;
+            sum += ft;
+            if (ft > FRAME) late++;
             if (ft > worst) worst = ft;
             S.frames = frames;
             S.worst = worst;
@@ -459,11 +465,14 @@ int main(int argc, char **argv) {
         int ch = scene_channel(sc);
         if (frames && ch >= 0) {
             S.st[ch].frames += frames;
+            S.st[ch].late += late;
             S.st[ch].secs += secs;
+            S.st[ch].sum += sum;
             if (worst > S.st[ch].worst) S.st[ch].worst = worst;
         }
         if (log && frames) {
-            fprintf(log, "%-8s %5.1f fps  worst %5.1f ms\n", sc->name, frames / secs, worst * 1000);
+            fprintf(log, "%-8s %5.1f fps  avg %5.1f  worst %5.1f ms  %d/%d late\n", sc->name, frames / secs,
+                    sum / frames * 1000, worst * 1000, late, frames);
             fflush(log);
         }
         if (S.mode == M_ONCE && S.once_playing) {

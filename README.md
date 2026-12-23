@@ -85,7 +85,7 @@ sudo systemctl stop|start tvtv-show.socket                # unplug | plug in: of
 /opt/tvtv/bc101 -l                                        # list scenes
 sudo openvt -c 1 -s -f -- /opt/tvtv/bc101 juggle fire     # play chosen scenes
 sudo openvt -c 1 -s -f -- /opt/tvtv/bc101 -t 120 explain  # stop after 120 s
-cat /run/tvtv-show/anim.log                               # average fps and worst frame per scene (/tmp when run by hand)
+cat /run/tvtv-show/anim.log                               # per scene: fps, average and worst frame, late/all frames (/tmp when run by hand)
 sudo tvtv-pi status | du | check                          # every project on the Pi: versions, room, layout (docs/pi.md)
 ```
 

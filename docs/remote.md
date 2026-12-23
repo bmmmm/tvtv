@@ -85,7 +85,7 @@ the social bridge, not to the show: they do not switch it on.
 | `↑` `↓` `+` `-` | zap through the channels |
 | `Enter`, `Space` | hold this channel; again: back to auto |
 | `n` / `a` | next / auto |
-| `i` | fps per channel (what `/run/tvtv-show/anim.log` holds) |
+| `i` | per channel, as in `log`: fps, average and worst frame time in ms, and late/all frames, where a late frame took longer than 20 ms |
 | `x` | delete the visual on air (admin, asks first) |
 | `u` / `?` / `q` | upload hint / help / quit |
 

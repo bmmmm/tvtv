@@ -100,7 +100,7 @@ Das ist die ganze Schnittstelle. `init()` läuft einmal beim Start der Szene und
 
 Der Sequencer in [`main.c`](https://github.com/bmmmm/tvtv/blob/main/src/main.c) ist eine Schleife mit vier Schritten: Die Szene malt ins Canvas, die Blende skaliert das Bild am Anfang und Ende einer Szene, der Blit kopiert das Canvas in den Framebuffer, und ein Schlaf wartet auf den nächsten 20-ms-Takt. Der Takt ist ein absoluter Zeitpunkt, keine relative Pause: Das Programm berechnet, wann das nächste Bild fällig ist, und schläft mit `clock_nanosleep` und `TIMER_ABSTIME` bis dahin, ein zu früh fertiges Bild verschiebt den Takt also nicht. Auf ein zu spätes Bild folgt das nächste sofort, und erst wenn das Programm mehr als 100 ms in Rückstand gerät, gibt es auf und setzt den Takt neu auf jetzt. Der Zeitschritt, den eine Szene bekommt, ist auf 50 ms gedeckelt, ein Schluckauf lässt also nie ein Teilchen quer über den Bildschirm springen.
 
-Jede Szene bekommt am Ende eine Zeile in `/run/tvtv-show/anim.log`: ihre mittlere Bildrate und ihr langsamstes Bild in Millisekunden. Diese zwei Zahlen sind die ganze Performance-Geschichte der Show, und [Kapitel 5](#messungen-auf-dem-pi-1) handelt von ihnen.
+Jede Szene bekommt am Ende eine Zeile in `/run/tvtv-show/anim.log`: ihre mittlere Bildrate, ihre mittlere und ihre längste Bildzeit in Millisekunden und wie viele ihrer Bilder zu spät waren, also länger als 20 ms brauchten. Diese Zahlen sind die ganze Performance-Geschichte der Show, und [Kapitel 5](#messungen-auf-dem-pi-1) handelt von ihnen.
 
 ### Ein Pixel wird zwei
 
@@ -172,7 +172,7 @@ Die zwei Decks liegen in [`slides/*.txt`](https://github.com/bmmmm/tvtv/tree/mai
 
 Das Budget sind 20 Millisekunden pro Bild, und der Pi 1 hat einen Kern, um sie auszugeben; das Programm ist das Einzige, das malt, aber der Kernel, der WLAN-Stick und die gelegentliche Log-Zeile teilen sich diesen Kern mit ihm. Zwei Instrumente passen auf.
 
-Das erste ist das Protokoll, das der Sequencer auf dem Pi schreibt: mittlere Bilder pro Sekunde und das langsamste Bild je Szene, gemessen auf der echten Hardware, den echten Framebuffer-Blit eingeschlossen. Die Szene, die die Bildröhre erklärt, die schwerste in der Schleife, hält in der laufenden Show 50,0 fps. Neben der Show auf demselben Kern mit dem Bench-Werkzeug gemessen, brauchen ihre Bilder 9 bis 13 ms, es bleibt also Platz für Blit und Kernel.
+Das erste ist das Protokoll, das der Sequencer auf dem Pi schreibt: je Szene mittlere Bilder pro Sekunde, mittlere und längste Bildzeit und die Zahl der zu späten Bilder, gemessen auf der echten Hardware, den echten Framebuffer-Blit eingeschlossen. Die Szene, die die Bildröhre erklärt, die schwerste in der Schleife, hält in der laufenden Show 50,0 fps. Neben der Show auf demselben Kern mit dem Bench-Werkzeug gemessen, brauchen ihre Bilder 9 bis 13 ms, es bleibt also Platz für Blit und Kernel.
 
 Das zweite Instrument ist [`build/preview ... bench`](https://github.com/bmmmm/tvtv/blob/main/tools/preview.c), das eine gegebene Zahl von Bildern offline rendert und Mittelwert und Maximum meldet. Auf einem Arbeitsrechner sagen seine Zahlen nichts über den Pi, sie sind 20- bis 50-mal kleiner, aber als Verhältnis zwischen zwei Fassungen einer Szene sagen sie alles: Verdoppelt eine Änderung die Bildzeit auf dem Mac, verdoppelt sie sie auch auf dem Pi.
 
