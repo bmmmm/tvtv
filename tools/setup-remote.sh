@@ -63,7 +63,8 @@ if [[ $SRC != "$DEST" ]]; then
   # the same parts as scripts/deploy.sh; third_party (Doom) and VERSION only where the copy has them
   parts=(src slides system tools Makefile)
   for p in third_party VERSION; do [[ ! -e $p ]] || parts+=("$p"); done
-  rsync -a --delete --chown="$U:$U" "${parts[@]}" "$DEST/"
+  # as scripts/deploy.sh does, by content and with no source times; --chown works through -o and -g
+  rsync -rlpcog --delete --chown="$U:$U" "${parts[@]}" "$DEST/"
   echo "show copied to $DEST"
 fi
 

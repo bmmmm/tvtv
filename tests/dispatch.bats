@@ -248,6 +248,18 @@ C
   [[ $output == *"30 demo"* ]]
 }
 
+@test "upload: a rejected update leaves nothing of itself for the next build" {
+  # the same visual again, now 9 seconds long, and crashing in its test run
+  sed 's/{"demo", 6,/{"demo", 9,/; s/(void)dt;/(void)dt; if (t > 2) *(volatile int *)0 = 1;/' "$T/demo.c" > "$T/demo2.c"
+  run tv alice upload demo < "$T/demo2.c"
+  [ "$status" -eq 1 ]
+  [[ $output == *"failed its test run"* ]]
+  cmp "$T/demo.c" "$TVTV_HOME/visuals/demo.c"
+  make -s -C "$TVTV_HOME" bc101
+  run "$TVTV_HOME/bc101" -l
+  [[ $output =~ "demo"\ +"6s visual" ]] || { echo "$output"; return 1; }
+}
+
 @test "rm: the visual disappears, the show comes back" {
   tv bob 30 > /dev/null
   sleep 1
