@@ -49,6 +49,22 @@ its component list, because `tvtv-pi` refuses both paths in a guest's (`own_path
 `/etc/sysusers.d/50-tvtv-pages.conf`, which makes the two groups, and the show's drop-in. Whoever
 removes the component removes those two by hand.
 
+## What the units can rely on
+
+Measured as root on the Pi with transient units on 2026-12-23 (systemd 257, kernel 6.18, armv6l):
+
+| Setting | Works | Note |
+|---|---|---|
+| `MemoryMax=` | **no** | the kernel command line has `cgroup_disable=memory`, the controllers are `cpu io pids`: 64 MB went in under `MemoryMax=16M`. `LimitAS=` and `LimitDATA=` do not need the controller |
+| `TasksMax=` | yes | |
+| `IPAddressDeny=any` with `IPAddressAllow=` | yes | |
+| `PrivateNetwork=`, `RestrictAddressFamilies=AF_UNIX`, `SystemCallFilter=` | yes | |
+| `ProtectSystem=strict`, `LoadCredential=` | yes | |
+| `DynamicUser=` with `RuntimeDirectory=` | yes | the user's name does not resolve (`id -un` fails): where a file is shared through a group, use a static system user |
+
+The firewall lets in loopback and SSH only. Not measured: the hand-over of a guest's snapshot
+through a group, and what a guest costs the show in frames per second.
+
 ## Names
 
 Everything that runs or is installed is called `tvtv-<component>`. The show used to be
