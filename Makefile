@@ -124,7 +124,7 @@ $(NATIVE)/pages-check: src/pages.c src/scenes/teletext.c src/teletext-font.c src
 $(NATIVE)/social-check: src/social.c src/dem0.c src/core.c
 $(NATIVE)/dem0-check: src/dem0.c src/core.c
 # as dem0.o above: no fused multiply-add
-$(NATIVE)/social-check $(NATIVE)/dem0-check: FPFLAGS := -ffp-contract=off
+$(NATIVE)/social-check $(NATIVE)/dem0-check: FPFLAGS := $(DEM0FLAGS)
 
 $(CHECKERS): $(NATIVE)/%: tests/%.c FORCE
 	@mkdir -p $(NATIVE)
