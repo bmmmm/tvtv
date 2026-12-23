@@ -6,6 +6,10 @@
 # timing sensitive. Red as well when a test is skipped, or a file has no TAP plan or runs another
 # number of tests than it has @test lines. Exit 0 green, 1 red, 2 could not check (usage, no Docker).
 # bats never runs on the host: on macOS it litters the tree.
+# The image has no name, only the label tvtv-check: runs in several checkouts build at the same
+# time, and moving one shared tag failed the build (AlreadyExists) or took the image away from a
+# run. Old images stay as Docker's build cache; to be rid of them, between runs:
+#   docker image prune --filter label=tvtv-check
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -70,7 +74,7 @@ echo "== build"
 start=$SECONDS
 # ustar: docker tells a tar on stdin from a Dockerfile by its first block, which pax headers spoil
 printf '%s\0' "${files[@]}" | COPYFILE_DISABLE=1 tar --format=ustar -cf "$work/context.tar" --null -T -
-if ! docker build -t tvtv-check --iidfile "$work/iid" -f tests/Dockerfile - < "$work/context.tar" \
+if ! docker build --label tvtv-check --iidfile "$work/iid" -f tests/Dockerfile - < "$work/context.tar" \
   > "$work/build.log" 2>&1; then
   cat "$work/build.log"
   echo "FAIL  image build: $((SECONDS - start)) s"
@@ -78,7 +82,7 @@ if ! docker build -t tvtv-check --iidfile "$work/iid" -f tests/Dockerfile - < "$
   exit 1
 fi
 [[ -s $work/iid ]] || die "docker build left no image id"
-image=$(< "$work/iid") # by id: a run in another worktree may move the tag
+image=$(< "$work/iid")
 echo "PASS  image build: $((SECONDS - start)) s"
 
 red=()
