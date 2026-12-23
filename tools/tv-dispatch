@@ -237,7 +237,13 @@ upload() {
     return 0
   fi
   # rejected: the previous version (if any) returns; the next build regenerates the table
-  if [[ -f $dst.prev ]]; then mv -f "$dst.prev" "$dst"; else mv -f "$dst" "$TVTV_HOME/visuals/.$name.c.rejected"; fi
+  if [[ -f $dst.prev ]]; then
+    mv -f "$dst.prev" "$dst"
+    # it returns with its old time: the rejected version's object would stay newer and be linked
+    rm -f "$TVTV_HOME/build/visuals/$name.o"
+  else
+    mv -f "$dst" "$TVTV_HOME/visuals/.$name.c.rejected"
+  fi
   die 1 "$name was not accepted"
 }
 

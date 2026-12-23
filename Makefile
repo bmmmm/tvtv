@@ -1,6 +1,9 @@
 # Build on the Pi: `make` produces ./bc101 and the fonts it needs.
 # From a workstation use scripts/deploy.sh, which syncs and runs this remotely.
 CFLAGS  ?= -O2 -Wall
+INCLUDES := -Isrc
+# dem0 is float32 to the bit, see below.
+DEM0FLAGS := -ffp-contract=off
 LDLIBS  := -lm
 FONTSRC := /usr/share/consolefonts
 
@@ -21,30 +24,44 @@ all: bc101 tvctl fonts/big.psf fonts/small.psf $(if $(wildcard third_party/fbdoo
 # Every target is written to a temporary name and renamed: a crash mid-write then leaves a .tmp
 # behind instead of a truncated file with a fresh mtime that make takes as current (2026-10-17:
 # a reboot during make left a 0-byte crt.o and the link failed with an undefined reference).
+# (filter: a binary can have FORCE among its prerequisites, see the end of the rules)
 bc101: $(OBJS)
-	$(CC) -o $@.tmp $^ $(LDLIBS) && mv $@.tmp $@
+	$(CC) -o $@.tmp $(filter %.o,$^) $(LDLIBS) && mv $@.tmp $@
 
 # The remote's client (control socket and zapper), no scenes: uploads cannot break it.
 tvctl: build/src/tvctl.o build/src/ctl.o build/src/remote.o
-	$(CC) -o $@.tmp $^ $(LDLIBS) && mv $@.tmp $@
+	$(CC) -o $@.tmp $(filter %.o,$^) $(LDLIBS) && mv $@.tmp $@
 
-build/%.o: %.c src/core.h src/scenes.h src/social.h src/dem0.h src/pages.h src/teletext-font.h Makefile
+# A show object depends on its source, the headers the compiler saw in it (build/**.d, included
+# below) and the compiler and flags (build/flags.show), not on this file. The .d is renamed before
+# the object: after a crash in between, the old object is rebuilt once more, never taken as current.
+# Every object gets the time its compile began, from a marker (.start) made just before: a source
+# or header that changes while the compiler runs is newer than the object and is compiled again.
+COMPILE = touch $@.start && \
+	$(CC) $(CFLAGS) $(INCLUDES) -MMD -MP -MF $(@:.o=.d).tmp -MT $@ -c -o $@.tmp $< && \
+	touch -r $@.start $@.tmp && rm -f $@.start && \
+	mv $(@:.o=.d).tmp $(@:.o=.d) && mv $@.tmp $@
+
+build/%.o: %.c build/flags.show
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -Isrc -c -o $@.tmp $< && mv $@.tmp $@
+	$(COMPILE)
 
 # dem0 is float32 to the bit (docs/remote.md, "Social channels"): no fused multiply-add, which
 # rounds once where dem0 rounds twice, on a CPU that has one.
-build/src/dem0.o: override CFLAGS += -ffp-contract=off
+build/src/dem0.o: override CFLAGS += $(DEM0FLAGS)
 
-# Regenerated on every run, but only replaced when it changed, so nothing relinks needlessly;
-# a removed visual (or a removed directory) therefore drops out of the table as well.
-build/visuals.c: tools/gen-visuals.sh FORCE
+# Regenerated only when the table would differ (FORCE, see the stamps below), so nothing relinks
+# needlessly; a removed visual (or a removed directory) therefore drops out of the table as well.
+ifneq ($(shell LC_ALL=C sh tools/gen-visuals.sh $(VISUALS) 2>/dev/null | cmp -s - build/visuals.c || echo differs),)
+build/visuals.c: FORCE
+endif
+build/visuals.c:
 	@mkdir -p build
 	@LC_ALL=C sh tools/gen-visuals.sh $(VISUALS) > $@.tmp && { cmp -s $@.tmp $@ && rm -f $@.tmp || mv $@.tmp $@; }
 FORCE:
 
-build/visuals.o: build/visuals.c src/core.h src/scenes.h Makefile
-	$(CC) $(CFLAGS) -Isrc -c -o $@.tmp $< && mv $@.tmp $@
+build/visuals.o: build/visuals.c build/flags.show
+	$(COMPILE)
 
 # Doom on the framebuffer, started by the remote (tools/tv-dispatch: doom). Vendored, see
 # third_party/fbdoom/ORIGIN; its own Makefile is not used. Its warnings are upstream's.
@@ -63,18 +80,37 @@ DOOMOBJS := $(DOOMSRC:%.c=build/%.o)
 DOOMFLAGS := -O2 -w -DNORMALUNIX -DLINUX -DSNDSERV
 
 fbdoom: $(DOOMOBJS)
-	$(CC) -o $@.tmp $^ -lm && mv $@.tmp $@
+	$(CC) -o $@.tmp $(filter %.o,$^) -lm && mv $@.tmp $@
 
 # a static pattern rule: beats the generic build/%.o above in every make version
-$(DOOMOBJS): build/$(DOOMDIR)/%.o: $(DOOMDIR)/%.c $(wildcard $(DOOMDIR)/*.h) Makefile
+$(DOOMOBJS): build/$(DOOMDIR)/%.o: $(DOOMDIR)/%.c $(wildcard $(DOOMDIR)/*.h) build/flags.doom
 	@mkdir -p $(dir $@)
-	$(CC) $(DOOMFLAGS) -c -o $@.tmp $< && mv $@.tmp $@
+	touch $@.start && $(CC) $(DOOMFLAGS) -c -o $@.tmp $< && \
+		touch -r $@.start $@.tmp && rm -f $@.start && mv $@.tmp $@
+
+# What decides an object besides its files: the compiler and the flags, each set written to a stamp
+# that the objects depend on. A stamp gets FORCE only when it differs from what make has now: an
+# unchanged one keeps its time, and make -n is right without writing anything. A flag written into a
+# recipe instead of one of these variables goes unnoticed.
+SHOWSTAMP := $(strip $(CC) $(CFLAGS) $(INCLUDES) $(DEM0FLAGS))
+DOOMSTAMP := $(strip $(CC) $(DOOMFLAGS))
+build/flags.show: STAMP := $(SHOWSTAMP)
+build/flags.doom: STAMP := $(DOOMSTAMP)
+ifneq ($(strip $(shell cat build/flags.show 2>/dev/null)),$(SHOWSTAMP))
+build/flags.show: FORCE
+endif
+ifneq ($(strip $(shell cat build/flags.doom 2>/dev/null)),$(DOOMSTAMP))
+build/flags.doom: FORCE
+endif
+build/flags.show build/flags.doom:
+	@mkdir -p build
+	@printf '%s\n' '$(subst ','\'',$(STAMP))' > $@.tmp && mv $@.tmp $@
 
 # Offscreen renderer and benchmark, see tools/preview.c; builds on the Mac too (no fbdev).
 preview: build/preview
 
 build/preview: build/tools/preview.o $(filter-out build/src/main.o build/src/ctl.o build/src/remote.o,$(OBJS))
-	$(CC) -o $@.tmp $^ $(LDLIBS) && mv $@.tmp $@
+	$(CC) -o $@.tmp $(filter %.o,$^) $(LDLIBS) && mv $@.tmp $@
 
 # The benches of the tests (tests/*-check.c), with ASan and UBSan. check-native builds them with
 # the host compiler and runs what needs no Linux (macOS too, no Docker); the bats files build the
@@ -88,7 +124,7 @@ $(NATIVE)/pages-check: src/pages.c src/scenes/teletext.c src/teletext-font.c src
 $(NATIVE)/social-check: src/social.c src/dem0.c src/core.c
 $(NATIVE)/dem0-check: src/dem0.c src/core.c
 # as dem0.o above: no fused multiply-add
-$(NATIVE)/social-check $(NATIVE)/dem0-check: FPFLAGS := -ffp-contract=off
+$(NATIVE)/social-check $(NATIVE)/dem0-check: FPFLAGS := $(DEM0FLAGS)
 
 $(CHECKERS): $(NATIVE)/%: tests/%.c FORCE
 	@mkdir -p $(NATIVE)
@@ -124,6 +160,28 @@ clean:
 	rm -rf build bc101 tvctl fbdoom fonts
 
 .PHONY: all clean preview FORCE
+
+# What make must not take as current, whatever its time says, gets FORCE:
+# - an object, stamp or binary dated after now. The Pi has no clock: it boots with an old saved
+#   time, and a source changed since can be dated before what was built shortly before the power
+#   cut. "Now" is the time of a file made outside the tree: make -n stays right and writes nothing
+#   here.
+# - an empty object or binary, or a show object whose .d is missing or empty (a power cut leaves
+#   such files; -include takes an empty .d without a word, and the object would depend on no header).
+SHOWOBJS := $(OBJS) build/src/tvctl.o build/tools/preview.o
+BINS := bc101 tvctl fbdoom build/preview
+DATED := $(wildcard $(SHOWOBJS) $(DOOMOBJS) build/flags.show build/flags.doom $(BINS))
+SIZED := $(wildcard $(SHOWOBJS) $(DOOMOBJS) $(SHOWOBJS:.o=.d) $(BINS))
+LATER := $(if $(DATED),$(shell now=$$(mktemp) || { echo no-clock; exit; }; find $(DATED) -newer "$$now"; rm -f "$$now"))
+EMPTY := $(if $(SIZED),$(patsubst %.d,%.o,$(shell find $(SIZED) -size 0)))
+NODEPS := $(filter-out $(patsubst %.d,%.o,$(wildcard $(SHOWOBJS:.o=.d))),$(wildcard $(SHOWOBJS)))
+ifneq ($(filter no-clock,$(LATER)),)
+$(error no temporary file to take the time from)
+endif
+$(sort $(LATER) $(EMPTY) $(NODEPS)): FORCE
+
+# The headers of every show object, as the compiler wrote them down at its last build.
+-include $(SHOWOBJS:.o=.d)
 
 # Website (GitHub Pages), needs emcc, pandoc, typst: see web/site.mk. Optional, because
 # deploy.sh does not send web/ to the Pi and `make` there must not die on a missing file.
