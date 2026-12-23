@@ -4,7 +4,7 @@
 # have no dependency files). Run from the repo root: bats tests/build.bats
 setup_file() {
   cd "$BATS_TEST_DIRNAME/.." || exit 1
-  make -s bc101 tvctl > /dev/null
+  make -s bc101 tvctl build/preview > /dev/null
   cp -a . "$BATS_FILE_TMPDIR/tree"
   cd "$BATS_FILE_TMPDIR/tree" || exit 1
   rm -rf build/third_party
@@ -39,12 +39,26 @@ stamps() { stat -c '%n %y' build/flags.show build/flags.doom build/visuals.c; }
   [ "$(stamps)" = "$before" ]
 }
 
-@test "src/pages.h newer: the sources that include it, no other" {
-  want=$(grep -l '#include "pages.h"' src/*.c src/scenes/*.c | LC_ALL=C sort)
-  [ -n "$want" ]
-  run compiled -W src/pages.h
+@test "a header newer: the sources that include it, no other" {
+  for h in pages.h remote.h; do # remote.h: tvctl.o is in no list of the show's objects
+    want=$(grep -l "#include \"$h\"" src/*.c src/scenes/*.c | LC_ALL=C sort)
+    [ -n "$want" ]
+    run compiled -W "src/$h"
+    [ "$status" -eq 0 ]
+    [ "$output" = "$want" ] || { echo "$h: $output"; return 1; }
+  done
+  run make -n -W src/pages.h build/preview
   [ "$status" -eq 0 ]
-  [ "$output" = "$want" ]
+  [[ $output == *" tools/preview.c "* ]]
+}
+
+@test "a header gone: make goes on and compiles what included it" {
+  cp -a . "$BATS_TEST_TMPDIR/gone"
+  cd "$BATS_TEST_TMPDIR/gone"
+  rm src/pages.h
+  run compiled
+  [ "$status" -eq 0 ]
+  [[ $output == *src/pages.c* ]]
 }
 
 @test "src/core.h newer: its includers, also through another header, and no Doom object" {
