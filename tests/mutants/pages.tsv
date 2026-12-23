@@ -1,0 +1,3 @@
+# mutants for tests/pages.bats; the format: scripts/mutants.sh
+SURVIVED	src/pages.c	// One slice. Returns 1	// A slice. Returns 1	control: a comment
+killed	src/pages.c	if (c->crc != le32(b + O_CRC)) BAD	if (!c->crc) BAD	a file with a wrong checksum would be shown

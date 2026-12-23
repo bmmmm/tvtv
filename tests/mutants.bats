@@ -194,6 +194,22 @@ BATS
   is BROKEN 'bats exit 0, 1 of 2 tests passed, 0 skipped, none failed'
 }
 
+@test "what bats says has to add up: its exit code and its plan count too" {
+  control
+  cp src/thing.sh "$T/before"
+  printf '#!/bin/sh\nprintf "$TAP"\nexit "$CODE"\n' > "$T/bin/bats"
+  chmod +x "$T/bin/bats"
+  export PATH="$T/bin:$PATH" TAP='1..2\nok 1 a\nok 2 b\n' CODE=0
+  try 1
+  is SURVIVED 'all 2 tests passed'
+  cp "$T/before" src/thing.sh
+  CODE=1 try 1
+  is BROKEN 'bats exit 1, 2 of 2 tests passed, 0 skipped, none failed'
+  cp "$T/before" src/thing.sh
+  TAP='1..3\nok 1 a\nok 2 b\n' try 1
+  is BROKEN 'bats exit 0, 2 of 2 tests passed, 0 skipped, none failed'
+}
+
 # ---------- the lists ----------
 
 @test "list: every mutant of every list, one area, one line, each once" {
@@ -252,12 +268,14 @@ BATS
     [[ $output == *"tests/mutants/thing.tsv:$n: "* ]] || { echo "line $n passed"; return 1; }
   done
   [ "${#lines[@]}" -eq 8 ]
+  [ "${lines[0]}" = "tests/mutants/thing.tsv:3: 4 fields, not 5" ]
 }
 
 # ---------- the run ----------
 
 # stand-ins: docker builds by unpacking the tree and runs a command in a copy of that; the
-# container of the mutant $NO_CONTAINER cannot start, that of $KILLED_CONTAINER dies halfway
+# container of the mutant $NO_CONTAINER cannot start, that of $KILLED_CONTAINER dies after its
+# verdict, that of $NO_LOG leaves no output
 fakes() {
   cat > "$T/bin/docker" << SH
 #!/usr/bin/env bash
@@ -273,6 +291,7 @@ case \$1 in
     [[ \${*: -1} != "\${NO_CONTAINER-}" ]] || { echo "docker: no space left" >&2; exit 125; }
     box=\$(mktemp -d "$T/box.XXXXXX")
     cp -a "$T/image/." "\$box" && cd "\$box" || exit 1
+    [[ \${*: -1} != "\${NO_LOG-}" ]] || rm "$T"/tvtv-mutants.*/"\$NO_LOG.log"
     [[ \${*: -1} != "\${KILLED_CONTAINER-}" ]] || { "\$@"; exit 137; }
     "\$@" ;;
 esac
@@ -343,4 +362,26 @@ SH
   [ "$status" -eq 2 ]
   [[ $output == *"tests/mutants/thing.tsv: no mutants in it"* ]]
   [[ $output != *"mutants: OK"* ]]
+}
+
+@test "mutants.sh: no verdict, or something else in its place: BROKEN; no mutants: exit 2" {
+  fakes
+  control
+  mutant killed 'limit=3' 'limit=4'
+  NO_LOG=thing:2 run scripts/mutants.sh
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ $output == *$'\n'"mutants: FAILED: thing:2 BROKEN; 2 mutants: 0 killed, 1 SURVIVED, 1 BROKEN, "* ]]
+  cat > scripts/mutant.py << 'PY'
+import sys
+print("thing:2\tkilled" if sys.argv[1] == "list" else "a line\tkilled\tby nothing")
+PY
+  run scripts/mutants.sh
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ $output == *$'\n'"FAIL  thing:2 BROKEN, not killed, "* ]]
+  echo > scripts/mutant.py
+  run scripts/mutants.sh
+  [ "$status" -eq 2 ]
+  [[ $output == *"mutants: no mutants" ]]
 }

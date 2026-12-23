@@ -1,0 +1,3 @@
+# mutants for tests/social-pi-check.bats; the format: scripts/mutants.sh
+SURVIVED	tools/social-pi-check.sh	# The two benches link	# Both benches link	control: a comment
+killed	tools/social-pi-check.sh	report\n((nbad == 0))\n	report\n	a failed check would end with exit 0

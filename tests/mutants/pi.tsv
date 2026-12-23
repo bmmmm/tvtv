@@ -1,0 +1,3 @@
+# mutants for tests/pi.bats; the format: scripts/mutants.sh
+SURVIVED	tools/tvtv-pi.sh	# Nor one that shares a path	# And none that shares a path	control: a comment
+killed	tools/tvtv-pi.sh	[[ $n != show ]] || die 1 "the show is the base	true || die 1 "the show is the base	the base could be removed under the other components

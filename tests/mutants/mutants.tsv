@@ -1,0 +1,51 @@
+# mutants for tests/mutants.bats; the format: scripts/mutants.sh
+SURVIVED	scripts/mutants.sh	# Do the tests notice?	# Do our tests notice?	control: a comment
+killed	scripts/mutant.py	        return "killed", "by "	        return "SURVIVED", "by "	a failed test would not count
+killed	scripts/mutant.py	    if failed:\n	    if False:\n	no verdict killed any more
+killed	scripts/mutant.py	(fixture if own else failed)	failed	a dead setup would count as killed
+killed	scripts/mutant.py	    if fixture:\n	    if False:\n	a dead setup would not be named
+killed	scripts/mutant.py	"setup_file failed", 		a dead setup_file would count as killed
+killed	scripts/mutant.py	"teardown_file failed", 		a dead teardown_file would count as killed
+killed	scripts/mutant.py	(setup|teardown)	(teardown)	a dead setup would count as killed
+killed	scripts/mutant.py	(setup|teardown)	(setup)	a dead teardown would count as killed
+killed	scripts/mutant.py	, "bats-gather-tests"		a bats file that does not parse would count as killed
+killed	scripts/mutant.py	if code == 0 and tests	if tests	an exit code of bats without a failed test would go unnoticed
+killed	scripts/mutant.py	 and tests > 0		an empty bats file would count as SURVIVED
+killed	scripts/mutant.py	plan == passed == tests	passed == tests	a run cut short against its plan would count as SURVIVED
+killed	scripts/mutant.py	plan == passed == tests	plan == passed	a test that bats does not see would go unnoticed
+killed	scripts/mutant.py	skipped += 1	passed += 1	skipped tests would count as passed
+killed	scripts/mutant.py	if count != 1:	if count > 1:	a text that is gone would not be STALE
+killed	scripts/mutant.py	if count != 1:	if count < 1:	a text that is there twice would not be STALE
+killed	scripts/mutant.py	if count == 1:	if count >= 1:	a STALE mutant would change the file
+killed	scripts/mutant.py	if not path.is_file():\n        return 0	if not path.is_file():\n        return 1	a file that is gone would not be STALE
+killed	scripts/mutant.py	        code, _ = run("make", "-s", *TARGETS)	        code = 0	what does not compile would go on to the tests
+killed	scripts/mutant.py	    if code != 0:\n	    if False:\n	what does not build would go on to the tests
+killed	scripts/mutant.py	file.endswith(".py") or 		python by its name would not be parsed
+killed	scripts/mutant.py	 or re.match(rb"#!.*python", first)		python by its first line would not be parsed
+killed	scripts/mutant.py	file.endswith(".sh") or 		shell by its name would not be parsed
+killed	scripts/mutant.py	 or re.match(rb"#!.*[/ ](ba|da)?sh( |$)", first)		shell by its first line would not be parsed
+killed	scripts/mutant.py	    if code is None:\n	    if False:\n	a timeout would get a verdict from half a run
+killed	scripts/mutant.py	child.wait(timeout=SECS)	child.wait()	a mutant that hangs would hang the run
+killed	scripts/mutant.py	    if not mutants and not errors:\n	    if False:\n	an empty list would be fine
+killed	scripts/mutant.py	    if not pathlib.Path(f"tests/{area}.bats").is_file():\n	    if False:\n	a list without a bats file would be fine
+killed	scripts/mutant.py	all(m["expect"] != "SURVIVED" for m in mutants.values())	False	a list without a control would be fine
+killed	scripts/mutant.py	if len(fields) != 5:	if len(fields) > 5:	a line with a field missing would not be named
+killed	scripts/mutant.py	if expect not in ("killed", "SURVIVED"):	if False:	BROKEN could be expected
+killed	scripts/mutant.py	not old or 		old could be empty
+killed	scripts/mutant.py	not file or 		file could be empty
+killed	scripts/mutant.py	 or not reason.strip()		reason could be empty
+killed	scripts/mutant.py	            if old == new:\n	            if False:\n	a mutant that changes nothing would run
+killed	scripts/mutant.py	if re.search(r"\\\\(?![tn])", text.replace("\\\\\\\\", "")):	if False:	a lone backslash would crash or be taken as it is
+killed	scripts/mutant.py	        if not args:\n            errors.append	        if False:\n            errors.append	no lists at all would be fine
+killed	scripts/mutant.py	        if not wrong and not ids:\n	        if False:\n	a line that has no mutant would be fine
+killed	scripts/mutant.py	        print("\\n".join(errors))\n        return 2\n    for	        print("\\n".join(errors))\n        return 0\n    for	lists with mistakes would be run
+killed	scripts/mutants.sh	if [[ $(status_of list) != 0 ]]; then	if false; then	the reasons would be taken for mutants
+killed	scripts/mutants.sh	((${#ids[@]})) || die "no mutants"	true	0 mutants would be OK
+killed	scripts/mutants.sh	mutant.py list "$@"	mutant.py list	the arguments would not count
+killed	scripts/mutants.sh	$(status_of "$id") != 0 || 		a container that dies after its verdict would go unnoticed
+killed	scripts/mutants.sh	 || $tag != verdict		the last line would be a verdict whatever it is
+killed	scripts/mutants.sh	if [[ $verdict == "$want" ]]; then	if true; then	a wrong verdict would say PASS
+killed	scripts/mutants.sh	|| echo BROKEN)	|| echo killed)	a verdict that is missing would count as killed
+killed	scripts/mutants.sh	  [[ $verdict == "${expected[i]}" ]] ||	  true ||	wrong verdicts would not fail the run
+killed	scripts/mutants.sh	if ((${#red[@]})); then	if false; then	wrong verdicts would end with OK
+killed	scripts/mutants.sh	$summary"\n  exit 1	$summary"\n  exit 0	a red run would end with exit 0
