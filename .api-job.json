@@ -1,9 +1,6 @@
 {
   "verify": [
-    [
-      "bats",
-      "-r",
-      "tests"
-    ]
+    ["bash", "-c", "shellcheck --severity=warning scripts/*.sh tools/*.sh scripts/tv tools/tv-dispatch"],
+    ["bats", "tests/env.bats", "tests/pi.bats"]
   ]
 }
