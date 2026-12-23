@@ -3,8 +3,13 @@
 // scene after one warm-up frame and fails if a scene draws nothing or a frame takes longer than
 // the Pi's 20 ms budget (which on a workstation means something is badly wrong). Also fails if a
 // scene defined in src/scenes/ is not registered; standby and the social channels stay off the web.
+// Timed in CPU time of this thread, so that a busy machine does not fail a scene; node before 23.9
+// has only the wall clock.
 //   node web/check.js build/site/bc101.js
 const fs = require("fs"), path = require("path");
+const now = process.threadCpuUsage
+  ? () => { const u = process.threadCpuUsage(); return (u.user + u.system) / 1e3; }
+  : () => Number(process.hrtime.bigint()) / 1e6;
 const createBC101 = require(path.resolve(process.argv[2]));
 const OFF_WEB = ["black", "pixel", "dem0", "text"];
 const dir = path.join(__dirname, "..", "src", "scenes");
@@ -27,9 +32,9 @@ createBC101().then(async first => {
     step(0.02); // the first frame also pays for the JIT (36 ms on a cold runner): drawn, not timed
     let p = 0, worst = 0;
     for (let k = 0; k < 50; k++) {
-      const t0 = process.hrtime.bigint();
+      const t0 = now();
       p = step(0.02);
-      worst = Math.max(worst, Number(process.hrtime.bigint() - t0) / 1e6);
+      worst = Math.max(worst, now() - t0);
     }
     const px = m.HEAPU8.subarray(p, p + W * H * 4);
     let lit = 0;

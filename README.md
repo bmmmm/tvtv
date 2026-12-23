@@ -152,8 +152,8 @@ German one. Their texts are CC-BY-4.0 like the slides.
 (`web/shim.c` and `web/player.js`), both flipbooks, and the whitepaper as HTML and PDF, in
 English and German. On top of the C toolchain it needs [Emscripten](https://emscripten.org),
 [pandoc](https://pandoc.org), [typst](https://typst.app) and node. `make check-site` plays
-one second of every scene under node and fails if one draws nothing. The `pages` workflow runs
-the same build on GitHub and deploys `main` to GitHub Pages.
+one second of every scene under node and fails if one draws nothing or is not registered. The
+`pages` workflow runs the same build on GitHub and deploys `main` to GitHub Pages.
 
 To watch the player locally, `make sim` builds it from the same sources in a Docker container
 and serves it on <http://127.0.0.1:8101/> until Ctrl-C (another port: `make sim SIM_PORT=8200`).

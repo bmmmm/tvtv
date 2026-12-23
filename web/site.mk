@@ -77,15 +77,17 @@ check-site: $(SITE)/bc101.js
 
 # Local simulator: the same player, built in a container (web/sim.Dockerfile), so the host needs
 # Docker instead of emcc and its build/*.o never meet Linux ones. A failed build stops make before
-# anything is served. Uploaded visuals are not included.
+# anything is served. Uploaded visuals are not included. By image id, as another worktree may move
+# the tag; touched, as docker cp keeps the image's older times and the browser would get a 304.
 SIM      := build/sim
 SIM_PORT ?= 8101
 
 sim-build:
-	docker build --force-rm -f web/sim.Dockerfile -t tvtv-sim .
 	@mkdir -p $(SIM)
-	id=$$(docker create tvtv-sim true) && { docker cp $$id:/bc101.js $(SIM)/ && docker cp $$id:/bc101.wasm $(SIM)/; \
+	docker build --force-rm -f web/sim.Dockerfile -t tvtv-sim --iidfile build/sim.iid .
+	id=$$(docker create "$$(cat build/sim.iid)" true)&& { docker cp $$id:/bc101.js $(SIM)/ && docker cp $$id:/bc101.wasm $(SIM)/; \
 	  rc=$$?; docker rm $$id >/dev/null; exit $$rc; }
+	touch $(SIM)/bc101.js $(SIM)/bc101.wasm
 	cp web/player.js web/style.css web/favicon.svg $(SIM)/
 	cp web/sim.html $(SIM)/index.html
 

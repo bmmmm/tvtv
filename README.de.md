@@ -155,8 +155,8 @@ ist die englische. Ihre Texte sind CC-BY-4.0 wie die Folien.
 und `web/player.js`), beide Flipbooks und das Whitepaper als HTML und PDF, auf Deutsch und
 Englisch. Zusätzlich zur C-Toolchain braucht das [Emscripten](https://emscripten.org),
 [pandoc](https://pandoc.org), [typst](https://typst.app) und node. `make check-site` spielt
-unter node eine Sekunde jeder Szene und schlägt fehl, wenn eine nichts zeichnet. Der Workflow
-`pages` macht denselben Build auf GitHub und veröffentlicht `main` auf GitHub Pages.
+unter node eine Sekunde jeder Szene und schlägt fehl, wenn eine nichts zeichnet oder
+nicht registriert ist. Der Workflow `pages` macht denselben Build auf GitHub und veröffentlicht `main` auf GitHub Pages.
 
 Zum Ansehen des Players auf dem eigenen Rechner baut `make sim` ihn aus denselben Quellen in
 einem Docker-Container und liefert ihn bis Ctrl-C unter <http://127.0.0.1:8101/> aus (anderer
