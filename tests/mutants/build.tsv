@@ -1,0 +1,7 @@
+# mutants for tests/build.bats; the format: scripts/mutants.sh
+SURVIVED	Makefile	# Offscreen renderer and benchmark	# The offscreen renderer and benchmark	-	control: a comment
+killed	Makefile	$(SHOWOBJS:.o=.d) $(BINS))	$(SHOWOBJS:.o=.d))	an empty binary is linked again	an empty binary would be taken as current
+killed	Makefile	BINS := bc101 tvctl fbdoom build/preview	BINS := tvctl fbdoom build/preview	an empty binary is linked again | what is dated after the clock is built again, once: objects, stamps, binaries	bc101, empty or dated later, would be taken as current
+killed	Makefile	BINS := bc101 tvctl fbdoom build/preview	BINS := bc101 fbdoom build/preview	an empty binary is linked again | what is dated after the clock is built again, once: objects, stamps, binaries	tvctl, empty or dated later, would be taken as current
+killed	Makefile	BINS := bc101 tvctl fbdoom build/preview	BINS := bc101 tvctl build/preview	an empty binary is linked again | what is dated after the clock is built again, once: objects, stamps, binaries	fbdoom, empty or dated later, would be taken as current
+killed	Makefile	BINS := bc101 tvctl fbdoom build/preview	BINS := bc101 tvctl fbdoom	an empty binary is linked again | what is dated after the clock is built again, once: objects, stamps, binaries	build/preview, empty or dated later, would be taken as current

@@ -4,7 +4,7 @@
 # tree in it) and the containers of a run. Sourced at the top of the repo, with me=<name> for the
 # messages. Sourcing checks CHECK_JOBS (jobs_max) and Docker, makes $work, which goes at exit with every
 # container and image of the run, and lists the tree into files, shells and all_bats.
-#   build_image                  sets $image, or ends the run: exit 1, the build's log shown
+#   build_image <exit code>      sets $image, or ends the run with that code, the build's log shown
 #   in_box <name> <command...>   see below
 # The image has no name, only the label tvtv-check: runs in several checkouts build at the same
 # time, and moving one shared tag failed the build (AlreadyExists) or took the image away from a
@@ -51,7 +51,8 @@ trap 'exit 129' HUP
 
 # What git would commit, from the working tree: new files count, ignored ones (.env, build/,
 # fonts/, visuals/), top-level dot files, any .env* and a repo inside this one do not.
-git ls-files -z --cached --others --exclude-standard -- . ':!.*' ':(exclude,glob)**/.env*' > "$work/listed"
+git ls-files -z --cached --others --exclude-standard -- . ':!.*' ':(exclude,glob)**/.env*' > "$work/listed" ||
+  die "git cannot list the tree"
 files=() shells=() all_bats=()
 while IFS= read -r -d '' f; do
   [[ -e $f || -L $f ]] || continue # deleted, not yet committed
@@ -69,13 +70,14 @@ build_image() {
   echo "== build"
   local start=$SECONDS
   # ustar: docker tells a tar on stdin from a Dockerfile by its first block, which pax headers spoil
-  printf '%s\0' "${files[@]}" | COPYFILE_DISABLE=1 tar --format=ustar -cf "$work/context.tar" --null -T -
+  printf '%s\0' "${files[@]}" | COPYFILE_DISABLE=1 tar --format=ustar -cf "$work/context.tar" --null -T - ||
+    die "the tree cannot be packed"
   if ! docker build --force-rm --build-arg "RUN=$run_id" --iidfile "$work/iid" \
     -f tests/Dockerfile - < "$work/context.tar" > "$work/build.log" 2>&1; then
     cat "$work/build.log"
     echo "FAIL  image build: $((SECONDS - start)) s"
     echo "$me: FAILED: the image or the tree in it does not build" >&2
-    exit 1
+    exit "$1"
   fi
   [[ -s $work/iid ]] || die "docker build left no image id"
   image=$(< "$work/iid")

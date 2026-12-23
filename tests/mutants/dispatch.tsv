@@ -1,3 +1,3 @@
 # mutants for tests/dispatch.bats; the format: scripts/mutants.sh
-SURVIVED	tools/tv-dispatch	# the show: only for -l (the channel table)	# the show, only for -l (the channel table)	control: a comment
-killed	tools/tv-dispatch	rm) need_admin rm; 	rm) 	an op key could remove a visual
+SURVIVED	tools/tv-dispatch	# the show: only for -l (the channel table)	# the show, only for -l (the channel table)	-	control: a comment
+killed	tools/tv-dispatch	rm) need_admin rm; 	rm) 	op may not upload, remove or fetch	an op key could remove a visual

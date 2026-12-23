@@ -22,7 +22,7 @@ for a in "$@"; do
 done
 (($#)) || bats=("${all_bats[@]}")
 
-build_image
+build_image 1
 
 red=()
 

@@ -51,20 +51,23 @@ def read_list(area):
             continue
         fields = line.split("\t")
         try:
-            if len(fields) != 5:
-                raise ValueError(f"{len(fields)} fields, not 5")
-            expect, file, old, new, reason = fields
+            if len(fields) != 6:
+                raise ValueError(f"{len(fields)} fields, not 6")
+            expect, file, old, new, tests, reason = fields
             if expect not in ("killed", "SURVIVED"):
                 raise ValueError(f"expects {expect!r}, not killed or SURVIVED")
             if not file or not old or not reason.strip():
                 raise ValueError("file, old and reason must not be empty")
+            red = {name.strip() for name in tests.split("|")} if tests != "-" else set()
+            if bool(red) != (expect == "killed") or "" in red:
+                raise ValueError("killed takes the names of the tests that go red, | between them; SURVIVED takes -")
             old, new = unescape(old), unescape(new)
             if old == new:
                 raise ValueError("old and new are the same: a control changes a comment")
         except ValueError as error:
             errors.append(f"{path}:{number}: {error}")
             continue
-        mutants[number] = {"expect": expect, "file": file, "old": old, "new": new}
+        mutants[number] = {"expect": expect, "file": file, "old": old, "new": new, "red": red}
     if not mutants and not errors:
         errors.append(f"{path}: no mutants in it")
     elif not errors and all(m["expect"] != "SURVIVED" for m in mutants.values()):
@@ -75,15 +78,17 @@ def read_list(area):
 def cmd_list(args):
     wanted, errors = [], []
     if not args:
-        args = sorted(p.stem for p in LISTS.glob("*.tsv"))
+        # a bats file without a list is an error too: no such list
+        args = sorted({p.stem for p in [*LISTS.glob("*.tsv"), *pathlib.Path("tests").glob("*.bats")]})
         if not args:
             errors.append(f"no lists in {LISTS}/")
     for arg in args:
         area, colon, number = arg.partition(":")
         mutants, wrong = read_list(area)
         errors += [e for e in wrong if e not in errors]
-        ids = [n for n in mutants if not colon or str(n) == number]
-        if not wrong and not ids:
+        # with one line come the controls of its area: they show that the file is green without it
+        ids = [n for n, m in mutants.items() if not colon or str(n) == number or m["expect"] == "SURVIVED"]
+        if colon and not wrong and number not in map(str, mutants):
             errors.append(f"{LISTS}/{area}.tsv: no mutant in line {number}")
         wanted += [(f"{area}:{n}", mutants[n]["expect"]) for n in ids]
     if errors:
@@ -141,28 +146,36 @@ def build(file):
         raise Broken(f"does not build: exit {code}")
 
 
-def judge(code, tap, tests):
-    """The verdict on bats' exit code and TAP output, for a file with that many tests."""
-    failed, fixture, passed, skipped, plan = [], [], 0, 0, None
+def judge(code, tap, tests, listed):
+    """The verdict on bats' exit code and TAP output, for a file with that many tests, of which the
+    listed ones have to go red (none are listed for a control)."""
+    red, judged, passed, skipped, plan = [], 0, 0, 0, None
     for part in re.split(r"^(?=ok |not ok |1\.\.)", tap, flags=re.M):
         line, _, notes = part.partition("\n")
         if m := re.fullmatch(r"1\.\.(\d+)", line):
             plan = int(m[1])
         elif m := re.fullmatch(r"not ok \d+ (.*)", line):
-            own = m[1] in FIXTURE or re.search(r"^# +\(?from function `(setup|teardown)' in test file", notes, re.M)
-            (fixture if own else failed).append(m[1])
+            red.append(m[1])
+            if m[1] not in FIXTURE and not re.search(r"^# +\(?from function `(setup|teardown)' in test file", notes, re.M):
+                judged += 1
         elif re.fullmatch(r"ok \d+ .* # skip( .*)?", line):
             skipped += 1
         elif re.fullmatch(r"ok \d+ .*", line):
             passed += 1
-    if failed:
-        more = f" and {len(failed) - 3} more" if len(failed) > 3 else ""
-        return "killed", "by " + ", ".join(f'"{name}"' for name in failed[:3]) + more
-    if fixture:
-        raise Broken(f"setup or teardown died: {fixture[0]}")
-    if code == 0 and tests > 0 and plan == passed == tests:
-        return "SURVIVED", f"all {passed} tests passed"
-    raise Broken(f"bats exit {code}, {passed} of {tests} tests passed, {skipped} skipped, none failed")
+    if red and not judged:
+        raise Broken(f"setup or teardown died: {red[0]}")
+    if listed and red and set(red) != listed:
+        return "MISMATCH", f"listed: {names(sorted(listed))}; red: {names(red)}"
+    if tests > 0 and plan == tests and passed + len(red) == tests:
+        if red:
+            return "killed", f"by {names(red)}"
+        if code == 0:
+            return "SURVIVED", f"all {passed} tests passed"
+    raise Broken(f"bats exit {code}, {passed} of {tests} tests passed, {skipped} skipped, {len(red)} red")
+
+
+def names(tests):
+    return ", ".join(f'"{name}"' for name in tests)
 
 
 def cmd_try(name):
@@ -181,7 +194,7 @@ def cmd_try(name):
             bats = f"tests/{area}.bats"
             code, tap = run("bats", "--tap", bats)
             tests = len(re.findall(r"^@test ", pathlib.Path(bats).read_text(encoding="utf-8"), re.M))
-            verdict, why = judge(code, tap, tests)
+            verdict, why = judge(code, tap, tests, mutant["red"])
     except Broken as error:
         verdict, why = "BROKEN", str(error)
     print(f"\nverdict\t{verdict}\t{why}")

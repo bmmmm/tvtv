@@ -1,3 +1,3 @@
 # mutants for tests/social.bats; the format: scripts/mutants.sh
-SURVIVED	src/social.c	// CRC-32 as zlib has it	// The CRC-32 as zlib has it	control: a comment
-killed	src/social.c	if (crc != le32(b + O_CRC)) BAD	if (!crc) BAD	a file with a wrong checksum would be shown
+SURVIVED	src/social.c	// CRC-32 as zlib has it	// The CRC-32 as zlib has it	-	control: a comment
+killed	src/social.c	if (crc != le32(b + O_CRC)) BAD	if (!crc) BAD	every rule of the snapshot and of a dem0 object turns the file down, each with its reason | the last valid snapshot stays after a bad one; a file that is gone takes it with it	a file with a wrong checksum would be shown
