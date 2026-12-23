@@ -7,10 +7,7 @@
 setup_file() {
   cd "$BATS_TEST_DIRNAME/.." || exit 1
   make -s bc101 tvctl build/preview fonts/big.psf fonts/small.psf > /dev/null
-  local cc=${CC:-cc} san=("-fsanitize=address,undefined,float-cast-overflow" -fno-sanitize-recover=all)
-  local flags=(-std=gnu11 -O1 -g -Wall -Wextra -Werror -Isrc)
-  "$cc" "${flags[@]}" "${san[@]}" tests/pages-check.c src/pages.c src/scenes/teletext.c src/teletext-font.c \
-    src/core.c -lm -o "$BATS_FILE_TMPDIR/pages-check"
+  make -s NATIVE="$BATS_FILE_TMPDIR" "$BATS_FILE_TMPDIR/pages-check"
   python3 tests/mkpages.py "$BATS_FILE_TMPDIR/full.bin" --kind full
 }
 setup() {

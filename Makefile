@@ -76,6 +76,41 @@ preview: build/preview
 build/preview: build/tools/preview.o $(filter-out build/src/main.o build/src/ctl.o build/src/remote.o,$(OBJS))
 	$(CC) -o $@.tmp $^ $(LDLIBS) && mv $@.tmp $@
 
+# The benches of the tests (tests/*-check.c), with ASan and UBSan. check-native builds them with
+# the host compiler and runs what needs no Linux (macOS too, no Docker); the bats files build the
+# same ones into their own directory (NATIVE=...). Built anew every time, so never a stale one;
+# that also makes the .tmp of the other targets needless.
+NATIVE := build/native
+SAN := -fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all
+CHECKERS := $(addprefix $(NATIVE)/,pages-check social-check dem0-check)
+
+$(NATIVE)/pages-check: src/pages.c src/scenes/teletext.c src/teletext-font.c src/core.c
+$(NATIVE)/social-check: src/social.c src/dem0.c src/core.c
+$(NATIVE)/dem0-check: src/dem0.c src/core.c
+# as dem0.o above: no fused multiply-add
+$(NATIVE)/social-check $(NATIVE)/dem0-check: FPFLAGS := -ffp-contract=off
+
+$(CHECKERS): $(NATIVE)/%: tests/%.c FORCE
+	@mkdir -p $(NATIVE)
+	$(CC) -std=gnu11 -O1 -g -Wall -Wextra -Werror $(FPFLAGS) -Isrc $(SAN) $(filter %.c,$^) $(LDLIBS) -o $@
+
+check-native: $(CHECKERS)
+	python3 tests/mkpages.py $(NATIVE)/full.pages --kind full
+	python3 tests/mkpages.py $(NATIVE)/pause.pages --kind pause
+	python3 tests/mkpages.py $(NATIVE)/ads-off.pages --kind ads-off
+	python3 tests/mkpages.py $(NATIVE)/max.pages --kind max
+	$(NATIVE)/pages-check $(addprefix $(NATIVE)/,full.pages pause.pages ads-off.pages max.pages)
+	$(NATIVE)/pages-check fuzz $(NATIVE)/full.pages 3000 101
+	python3 tests/mksnap.py $(NATIVE)/full.social --full
+	$(NATIVE)/social-check $(NATIVE)/full.social
+	$(NATIVE)/social-check fuzz $(NATIVE)/full.social 20000 101
+	$(NATIVE)/dem0-check vectors tests/dem0-vectors.txt
+	python3 tests/mksnap.py vectors > $(NATIVE)/py-vectors.txt
+	$(NATIVE)/dem0-check vectors $(NATIVE)/py-vectors.txt
+	$(NATIVE)/dem0-check fuzz 2000 1
+
+.PHONY: check-native
+
 fonts/big.psf: $(FONTSRC)/Lat15-TerminusBold32x16.psf.gz Makefile
 	@mkdir -p fonts
 	zcat $< > $@.tmp && mv $@.tmp $@

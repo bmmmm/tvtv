@@ -8,12 +8,10 @@
 setup_file() {
   cd "$BATS_TEST_DIRNAME/.." || exit 1
   make -s bc101 tvctl build/preview fonts/big.psf fonts/small.psf > /dev/null
-  local cc=${CC:-cc} san=("-fsanitize=address,undefined,float-cast-overflow" -fno-sanitize-recover=all)
-  local flags=(-std=gnu11 -O1 -g -Wall -Wextra -Werror -ffp-contract=off -Isrc)
+  local cc=${CC:-cc} san=("-fsanitize=address,undefined,float-cast-overflow" -fno-sanitize-recover=all) off=()
   echo 'int main(void) { return 0; }' | "$cc" "${san[@]}" -x c - -o "$BATS_FILE_TMPDIR/san" 2> /dev/null &&
-    "$BATS_FILE_TMPDIR/san" || san=()
-  "$cc" "${flags[@]}" "${san[@]}" tests/social-check.c src/social.c src/dem0.c src/core.c -lm -o "$BATS_FILE_TMPDIR/social-check"
-  "$cc" "${flags[@]}" "${san[@]}" tests/dem0-check.c src/dem0.c src/core.c -lm -o "$BATS_FILE_TMPDIR/dem0-check"
+    "$BATS_FILE_TMPDIR/san" || off=(SAN=)
+  make -s NATIVE="$BATS_FILE_TMPDIR" "${off[@]}" "$BATS_FILE_TMPDIR/social-check" "$BATS_FILE_TMPDIR/dem0-check"
   python3 tests/mksnap.py "$BATS_FILE_TMPDIR/full.bin" --full
   export SNAP="$BATS_FILE_TMPDIR/show.bin" SOCK="$BATS_FILE_TMPDIR/ctl"
   # the loop is the test card (an hour long: it moves on only when told) and the three social

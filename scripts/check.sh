@@ -67,34 +67,43 @@ done
 (($#)) || bats=("${all_bats[@]}")
 
 echo "== build"
+start=$SECONDS
 # ustar: docker tells a tar on stdin from a Dockerfile by its first block, which pax headers spoil
 printf '%s\0' "${files[@]}" | COPYFILE_DISABLE=1 tar --format=ustar -cf "$work/context.tar" --null -T -
 if ! docker build -t tvtv-check --iidfile "$work/iid" -f tests/Dockerfile - < "$work/context.tar" \
   > "$work/build.log" 2>&1; then
   cat "$work/build.log"
+  echo "FAIL  image build: $((SECONDS - start)) s"
   echo "check: FAILED: the image or the tree in it does not build" >&2
   exit 1
 fi
 [[ -s $work/iid ]] || die "docker build left no image id"
 image=$(< "$work/iid") # by id: a run in another worktree may move the tag
+echo "PASS  image build: $((SECONDS - start)) s"
 
 red=()
 
-# in_box <name> <command...>: in a fresh container; output to $work/<name>.log, status to .rc
+# in_box <name> <command...>: in a fresh container; output to $work/<name>.log, status to .rc,
+# wall seconds to .secs
 in_box() {
-  local name=$1 rc=0
+  local name=$1 rc=0 began=$SECONDS
   shift
   docker run --rm --init --network none --label "$label" "$image" "$@" \
     > "$work/$name.log" 2>&1 || rc=$?
+  echo "$((SECONDS - began))" > "$work/$name.secs"
   echo "$rc" > "$work/$name.rc"
 }
 status_of() { cat "$work/$1.rc" 2> /dev/null || echo "none"; }
+secs_of() { cat "$work/$1.secs" 2> /dev/null || echo "?"; }
 
 echo "== shellcheck: ${#shells[@]} scripts"
 in_box shellcheck shellcheck --severity=warning "${shells[@]}"
 if [[ $(status_of shellcheck) != 0 ]]; then
   cat "$work/shellcheck.log"
+  echo "FAIL  shellcheck: exit $(status_of shellcheck), $(secs_of shellcheck) s"
   red+=("shellcheck (exit $(status_of shellcheck))")
+else
+  echo "PASS  shellcheck: ${#shells[@]} scripts, $(secs_of shellcheck) s"
 fi
 
 echo "== bats: ${#bats[@]} files, $jobs_max at a time"
@@ -130,9 +139,9 @@ for f in "${bats[@]}"; do
     why="$skip skipped: the image lacks what they need"
   fi
   if [[ -z $why ]]; then
-    echo "PASS  $f: $ok of $want"
+    echo "PASS  $f: $ok of $want, $(secs_of "$name") s"
   else
-    echo "FAIL  $f: $why"
+    echo "FAIL  $f: $why, $(secs_of "$name") s"
     sed 's/^/      /' "$log"
     red+=("$f")
   fi
