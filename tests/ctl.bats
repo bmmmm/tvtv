@@ -200,15 +200,28 @@ fps() { ctl status | grep -o 'fps=[0-9.]*' | cut -d= -f2; }
   systemd-socket-activate -E RUNTIME_DIRECTORY="$BATS_TEST_TMPDIR" -l "$s" ./bc101 -x -t 30 > /dev/null 2>&1 &
   local pid=$!
   ACT_PID=$pid
-  for _ in $(seq 25); do [ -S "$s" ] && break; sleep 0.2; done
-  run ./bc101 ctl -s "$s" status # nothing runs yet: this request starts the show
+  # The file is there from bind() on, but connections are refused until listen(): wait for that flag
+  # (__SO_ACCEPTCON), as asking the socket would start the show.
+  for _ in $(seq 25); do grep -q " 00010000 .* $s\$" /proc/net/unix && break; sleep 0.2; done
+  # Nothing runs yet: this request starts the show, and it is this one that gets the answer, however
+  # long the start takes (ctl gives up after 3 s).
+  run python3 - "$s" << 'PY'
+import socket, sys
+client = socket.socket(socket.AF_UNIX)
+client.settimeout(30)
+client.connect(sys.argv[1])
+client.sendall(b"status\n")
+print(client.makefile().read())
+PY
   [ "$status" -eq 0 ]
-  [[ $output == *"mode=auto"* ]]
+  [[ $output == ok*"mode=auto"* ]]
   ./bc101 ctl -s "$s" tune 9 > /dev/null
   sleep 1
   run ./bc101 ctl -s "$s" reexec
   [ "$status" -eq 0 ]
-  sleep 1.5
+  sleep 0.5 # the old show is gone by then; the new one may take longer to start
+  for _ in $(seq 25); do ./bc101 ctl -s "$s" ping > /dev/null 2>&1 && break; sleep 0.2; done
+  sleep 1
   run ./bc101 ctl -s "$s" status
   [[ $output == *"scene=hippie ch=9"* ]]
   local fps=${output##* fps=}
@@ -245,7 +258,8 @@ C
   local s=$d/ctl
   RUNTIME_DIRECTORY=$d "$d/bc101" -x -s "$s" -t 120 black > /dev/null 2>&1 &
   ACT_PID=$!
-  for _ in $(seq 50); do [ -S "$s" ] && break; sleep 0.2; done
+  # an answer, not the file: that is there before the show listens
+  for _ in $(seq 50); do "$d/bc101" ctl -s "$s" ping > /dev/null 2>&1 && break; sleep 0.2; done
   local play
   for play in 1 2; do # two plays: the channel's figures are sums over both
     "$d/bc101" ctl -s "$s" play slow 2 > /dev/null

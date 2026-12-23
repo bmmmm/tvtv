@@ -14,5 +14,9 @@ RUN useradd --create-home tv && install -d -o tv -g tv /work
 ENV LANG=C.UTF-8
 USER tv
 WORKDIR /work
+# From here on every layer belongs to one run of scripts/test-image.sh, which removes them by this
+# label; those above are the cache that all runs share.
+ARG RUN=none
+LABEL tvtv-check=$RUN
 COPY --chown=tv:tv . .
 RUN make -s bc101 tvctl build/preview fonts/big.psf fonts/small.psf

@@ -1,0 +1,3 @@
+# mutants for tests/deploy.bats; the format: scripts/mutants.sh
+SURVIVED	scripts/deploy.sh	# Only tracked parts travel;	# Only the tracked parts travel;	-	control: a comment
+killed	scripts/deploy.sh	run scripts/deploy.sh --setup" >&2\n  exit 1\n	run scripts/deploy.sh --setup" >&2\n	deploy: a Pi whose sudo rules predate tvtv-show is told to run --setup, nothing changes	a Pi without the sudo rules would be changed all the same

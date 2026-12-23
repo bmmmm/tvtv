@@ -7,6 +7,7 @@ the framebuffer, a remote over SSH, social channels fed from Mastodon by a bridg
 
 ```sh
 scripts/check.sh [file...]    # shellcheck and tests/*.bats on Linux, in Docker; e.g. ctl social
+scripts/mutants.sh [area|area:line]...   # do the tests go red? tests/mutants/<area>.tsv, in Docker
 make check-native             # the C benches of the tests with ASan and UBSan, no Docker; macOS too
 make preview                  # build/preview, the scenes offscreen; needs the two fonts in fonts/
 build/preview crt frames out 3.0 9.5   # <scene> frames|seq|bench|probe, see README.md

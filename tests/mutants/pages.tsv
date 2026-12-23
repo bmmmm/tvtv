@@ -1,0 +1,3 @@
+# mutants for tests/pages.bats; the format: scripts/mutants.sh
+SURVIVED	src/pages.c	// One slice. Returns 1	// A slice. Returns 1	-	control: a comment
+killed	src/pages.c	if (c->crc != le32(b + O_CRC)) BAD	if (!c->crc) BAD	every rule of the snapshot turns the file down, each with its reason | the last valid snapshot stays after a bad one; a file that is gone takes it with it	a file with a wrong checksum would be shown
