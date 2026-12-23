@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # scripts/deploy.sh against stand-ins for ssh and rsync that write down what they were asked and
-# play a Pi: its login is deploy, its sudo rules know tvtv-show unless SUDO_RC says otherwise.
-# Runs anywhere: bats tests/deploy.bats
+# play a Pi: its login is deploy, its sudo rules know tvtv-show unless SUDO_RC says otherwise. One
+# test runs the real rsync between two directories. Needs GNU tools and rsync: bats tests/deploy.bats
 setup() {
   cd "$BATS_TEST_DIRNAME/.." || exit 1
   T=$BATS_TEST_TMPDIR
@@ -73,4 +73,36 @@ SH
   [[ $output == *"note: BC101_HOST is now TVTV_DEPLOY_HOST"* ]]
   [[ $(cat "$T/rsync.calls") == "-rlpc --delete --rsync-path=sudo -u tv2 rsync "*" old-pi:/opt/other/" ]]
   grep -qx 'User=tv2' "$T/units/tvtv-show.service"
+}
+
+@test "setup-remote.sh copies the staged tree by content, with no source times, owner and group" {
+  # --chown works through -o and -g, which not every rsync implies; watching it takes root, which
+  # the test box does not have, so the call is pinned
+  grep -qxF '  rsync -rlpcog --delete --chown="$U:$U" "${parts[@]}" "$DEST/"' tools/setup-remote.sh
+}
+
+@test "the rsync calls as they stand, run for real: a changed file gets a new time, an unchanged one keeps its own" {
+  PATH=${PATH#"$T/bin:"} # the real rsync, not the stand-in
+  local calls opts d n=0
+  # the options of every call that writes, out of the scripts themselves (-n: the dry run)
+  calls=$(sed -n 's/--rsync-path="[^"]*" //; s/^ *rsync \(-.*\) "\${[A-Za-z]*\[@\]}".*/\1/p' \
+    scripts/deploy.sh tools/setup-remote.sh | grep -v '^-[a-z]*n')
+  calls=${calls//'"$U:$U"'/$(id -un):$(id -gn)}
+  while read -ra opts; do
+    d=$T/$((++n))
+    mkdir -p "$d/src"
+    echo one > "$d/src/same"
+    echo one > "$d/src/edit"
+    touch -d 2020-01-01 "$d/src/same" "$d/src/edit"
+    cp -a "$d/src" "$d/dst"           # the tree as it arrived once
+    touch -d 2021-01-01 "$d/object"   # built from it
+    echo two > "$d/src/edit"
+    touch -d 2020-02-01 "$d/src/edit" # its own time: before the object
+    touch -d 2022-01-01 "$d/src/same" # touched, not changed
+    rsync "${opts[@]}" "$d/src/" "$d/dst/"
+    [ "$(cat "$d/dst/edit")" = two ]
+    [ "$d/dst/edit" -nt "$d/object" ]
+    [ "$(stat -c %Y "$d/dst/same")" = "$(date -d 2020-01-01 +%s)" ]
+  done <<< "$calls"
+  [ "$n" -eq 3 ] # --setup, deploy, setup-remote.sh
 }
