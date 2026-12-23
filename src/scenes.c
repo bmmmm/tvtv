@@ -32,11 +32,12 @@ _Static_assert(CH_EXTRA + (int)(sizeof scene_extra / sizeof scene_extra[0]) <= C
 
 const Scene *const scene_social[] = {&scene_pixel, &scene_dem0, &scene_text};
 const int scene_nsocial = (int)(sizeof scene_social / sizeof scene_social[0]);
-_Static_assert(CH_SOCIAL + (int)(sizeof scene_social / sizeof scene_social[0]) <= CH_VISUAL,
-               "the social channels have grown into the visuals' 30");
+_Static_assert(CH_SOCIAL + (int)(sizeof scene_social / sizeof scene_social[0]) <= CH_TELETEXT,
+               "the social channels have grown into teletext's 27");
 
 int scene_channel(const Scene *sc) {
     if (sc == &scene_black) return 0;
+    if (sc == &scene_teletext) return CH_TELETEXT;
     for (int k = 0; k < scene_nloop; k++)
         if (sc == scene_loop[k]) return 1 + k;
     for (int k = 0; k < scene_nextra; k++)
@@ -50,6 +51,7 @@ int scene_channel(const Scene *sc) {
 
 const Scene *scene_by_channel(int ch) {
     if (ch == 0) return &scene_black;
+    if (ch == CH_TELETEXT) return &scene_teletext;
     if (ch >= 1 && ch <= scene_nloop) return scene_loop[ch - 1];
     if (ch >= CH_EXTRA && ch < CH_EXTRA + scene_nextra) return scene_extra[ch - CH_EXTRA];
     if (ch >= CH_SOCIAL && ch < CH_SOCIAL + scene_nsocial) return scene_social[ch - CH_SOCIAL];
@@ -79,6 +81,7 @@ const char *scene_kind(const Scene *sc) {
     int ch = scene_channel(sc);
     if (ch == 0) return "standby";
     if (ch >= CH_VISUAL) return "visual";
+    if (ch == CH_TELETEXT) return "pages";
     if (ch >= CH_SOCIAL) return "social";
     if (ch >= CH_EXTRA) return "extra";
     return ch > 0 ? "loop" : "?";

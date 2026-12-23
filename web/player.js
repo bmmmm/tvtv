@@ -3,7 +3,7 @@
 // 20 ms ticks like on the Pi, whatever the display's refresh rate, so every scene looks the same
 // as on the tube, including the ones that build their state frame by frame.
 // Expects: #tv (canvas), #scene (select), #play (button), #wide and #crt (checkboxes), #readout, #budget
-// and the global createBC101 from bc101.js.
+// (and #snapshot where #scene names a snapshot) and the global createBC101 from bc101.js.
 (async () => {
   const $ = id => document.getElementById(id);
   const canvas = $("tv"), ctx = canvas.getContext("2d");
@@ -19,6 +19,8 @@
     time: m.cwrap("web_time", "number", []),
     length: m.cwrap("web_length", "number", []),
     step: m.cwrap("web_step", "number", ["number"]),
+    snapshotBuf: m.cwrap("web_snapshot_buf", "number", []),
+    snapshot: m.cwrap("web_snapshot", "string", ["number"]),
   };
   if (C.init() !== 0) { $("readout").textContent = "font load failed"; return; }
   const W = m._web_w(), H = m._web_h(), STEP = 0.02;
@@ -28,6 +30,22 @@
 
   const picker = $("scene"), play = $("play"), wide = $("wide"), crt = $("crt"), readout = $("readout"), budget = $("budget");
   const all = picker.dataset.all || "whole show";
+  // The simulator's page names a teletext snapshot (`make sim SNAPSHOT=...`), the website none.
+  // An empty file means there is none.
+  if (picker.dataset.snapshot) {
+    const say = why => { const e = $("snapshot"); e.textContent = `teletext snapshot: ${why}`; e.hidden = false; };
+    try {
+      const r = await fetch(picker.dataset.snapshot, { cache: "no-store" });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      if (bytes.length) {
+        const n = Math.min(bytes.length, 185925); // one byte more than a snapshot shows a longer one
+        m.HEAPU8.set(bytes.subarray(0, n), C.snapshotBuf());
+        const why = C.snapshot(n);
+        if (why) say(`turned down, ${why}`);
+      }
+    } catch (e) { say(`not loaded, ${e.message}`); }
+  }
   picker.add(new Option(all, "-1"));
   for (let i = 0; i < C.count(); i++)
     picker.add(new Option(C.name(i) + (i >= C.loop() ? " ·" : ""), String(i)));

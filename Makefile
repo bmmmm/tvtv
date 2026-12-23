@@ -8,7 +8,7 @@ FONTSRC := /usr/share/consolefonts
 # The show's own names are never a visual's (one uploaded before a name was taken would clash with
 # the built-in scene_<name>); tools/gen-visuals.sh skips them too.
 VISUALS ?= visuals
-RESERVED := pixel dem0 text
+RESERVED := pixel dem0 text teletext
 VSRCS := $(filter-out $(RESERVED:%=$(VISUALS)/%.c),$(sort $(wildcard $(VISUALS)/*.c)))
 SRCS := $(filter-out src/tvctl.c,$(wildcard src/*.c src/scenes/*.c)) $(VSRCS)
 OBJS := $(SRCS:%.c=build/%.o) build/visuals.o
@@ -28,7 +28,7 @@ bc101: $(OBJS)
 tvctl: build/src/tvctl.o build/src/ctl.o build/src/remote.o
 	$(CC) -o $@.tmp $^ $(LDLIBS) && mv $@.tmp $@
 
-build/%.o: %.c src/core.h src/scenes.h src/social.h src/dem0.h src/teletext-font.h Makefile
+build/%.o: %.c src/core.h src/scenes.h src/social.h src/dem0.h src/pages.h src/teletext-font.h Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Isrc -c -o $@.tmp $< && mv $@.tmp $@
 

@@ -77,8 +77,8 @@ identify() {
 need_admin() { [[ $role == admin ]] || die 3 "$1 needs an admin key (you are $who, $role)"; }
 valid_name() { [[ $1 =~ $NAME_RE ]]; }
 # the show's own names that no visual may take, also before the installed binary lists them: the
-# social channels (the Makefile and tools/gen-visuals.sh skip such files too)
-reserved() { [[ $1 == pixel || $1 == dem0 || $1 == text ]]; }
+# social channels and teletext (the Makefile and tools/gen-visuals.sh skip such files too)
+reserved() { [[ $1 == pixel || $1 == dem0 || $1 == text || $1 == teletext ]]; }
 valid_target() { [[ $1 =~ ^[0-9]{1,2}$ || $1 =~ $NAME_RE ]]; }
 valid_secs() { [[ $1 =~ ^[0-9]{1,4}(\.[0-9]{1,2})?$ ]]; }
 

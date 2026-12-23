@@ -17,12 +17,13 @@
 <div class="tv"><canvas id="tv" aria-label="the show, live"></canvas></div>
 <div class="console">
   <button id="play" type="button">Pause</button>
-  <select id="scene" data-all="whole show" aria-label="scene"></select>
+  <select id="scene" data-all="whole show" data-snapshot="show.bin" aria-label="scene"></select>
   <label><input id="wide" type="checkbox" checked> 2×</label>
   <label><input id="crt" type="checkbox" checked> CRT</label>
   <span id="readout" class="readout"></span>
   <span class="budget" title="frame time against the 20 ms budget"><i id="budget"></i></span>
 </div>
+<p class="hint" id="snapshot" role="alert" hidden></p>
 <p class="hint">Space pauses, N skips ahead. Scenes marked · are not in the loop.</p>
 </main>
 <script src="bc101.js"></script>

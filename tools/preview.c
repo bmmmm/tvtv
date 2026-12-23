@@ -10,9 +10,13 @@
 // frames and probe call frame(t) once per time: scenes that build their state frame by frame
 // (stars, flowers, explode, matrix) need seq from 0. The sequencer's fade in and out is not applied.
 // The social channels (pixel, dem0, text) show the snapshot at $BC101_SOCIAL as on the Pi. For
+// teletext shows the snapshot at $BC101_PAGES. $BC101_NOW (Unix seconds) stops its clock there,
+// so that an older file still shows and the pictures can be repeated; $BC101_PAGE picks the page
+// number it starts with. The show itself (bc101) has neither.
 // dem0, bench also prints the program's cost, the cell size the budget gave it and the VM's time
 // per picture: on the Pi that is how $BC101_DEM0_BUDGET is calibrated (docs/remote.md).
 #include "dem0.h"
+#include "pages.h"
 #include "scenes.h"
 
 #include <errno.h>
@@ -23,6 +27,9 @@
 #include <time.h>
 
 static int zoom = 2;
+static long long fixed_now;
+
+static int64_t preview_clock(void) { return fixed_now; }
 
 static void put16(FILE *f, int v) {
     fputc(v & 255, f);
@@ -122,6 +129,15 @@ int main(int argc, char **argv) {
     if (load_font(&fbig, p)) { fprintf(stderr, "cannot load %s\n", p); return 1; }
     snprintf(p, sizeof p, "%s/small.psf", fontdir);
     if (load_font(&fsml, p)) { fprintf(stderr, "cannot load %s\n", p); return 1; }
+    const char *env = getenv("BC101_NOW");
+    if (env && *env) {
+        char *end;
+        fixed_now = strtoll(env, &end, 10);
+        if (*end) { fprintf(stderr, "BC101_NOW: not Unix seconds: %s\n", env); return 1; }
+        pages_set_clock(preview_clock);
+    }
+    env = getenv("BC101_PAGE");
+    if (env && *env) teletext_seek(atoi(env));
     if (sc->init) sc->init();
     float dur = sc->length ? sc->length() : sc->dur;
 

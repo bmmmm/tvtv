@@ -2,16 +2,19 @@
 // Smoke test for the WebAssembly build: loads bc101.js under Node, plays one second of every
 // scene after one warm-up frame and fails if a scene draws nothing or a frame takes longer than
 // the Pi's 20 ms budget (which on a workstation means something is badly wrong). Also fails if a
-// scene defined in src/scenes/ is not registered; standby and the social channels stay off the web.
+// scene defined in src/scenes/ is not registered; standby, the social channels and teletext stay off the web.
+// With a teletext snapshot as second argument, teletext is timed too and has to draw another
+// picture with it than without (make check-sim SNAPSHOT=...).
 // Timed in CPU time of this thread, so that a busy machine does not fail a scene; node before 23.9
 // has only the wall clock.
-//   node web/check.js build/site/bc101.js
+//   node web/check.js build/site/bc101.js [show.bin]
 const fs = require("fs"), path = require("path");
 const now = process.threadCpuUsage
   ? () => { const u = process.threadCpuUsage(); return (u.user + u.system) / 1e3; }
   : () => Number(process.hrtime.bigint()) / 1e6;
 const createBC101 = require(path.resolve(process.argv[2]));
-const OFF_WEB = ["black", "pixel", "dem0", "text"];
+const OFF_WEB = ["black", "pixel", "dem0", "text", "teletext"];
+const snapshot = process.argv[3] && fs.readFileSync(process.argv[3]);
 const dir = path.join(__dirname, "..", "src", "scenes");
 const defined = fs.readdirSync(dir).filter(f => f.endsWith(".c")).flatMap(f =>
   [...fs.readFileSync(path.join(dir, f), "utf8").matchAll(/^const Scene scene_\w+\s*=\s*\{\s*"([^"]+)"/gm)].map(x => x[1]));
@@ -42,6 +45,32 @@ createBC101().then(async first => {
     const ok = lit > 0 && worst < 20;
     if (!ok) bad++;
     console.log(`${ok ? "ok  " : "FAIL"} ${name(i).padEnd(9)} worst ${worst.toFixed(2).padStart(6)} ms  ${String(Math.round(100 * lit / (W * H))).padStart(3)} % lit`);
+  }
+  if (snapshot) {
+    // 4 s each, well past the counter in the header: a page without the file is KEIN EMPFANG
+    const draw = async bytes => {
+      const m = await createBC101();
+      if (m._web_init() !== 0) throw new Error("fonts did not load");
+      if (bytes) {
+        const n = Math.min(bytes.length, 185925);
+        m.HEAPU8.set(bytes.subarray(0, n), m._web_snapshot_buf());
+        const why = m.cwrap("web_snapshot", "string", ["number"])(n);
+        if (why) throw new Error("snapshot turned down: " + why);
+        if (m._web_scene_count() !== count + 1) throw new Error("teletext is not offered with a snapshot");
+      }
+      m._web_start(count, 1);
+      let p = m._web_step(0.02), worst = 0;
+      for (let k = 0; k < 200; k++) {
+        const t0 = now();
+        p = m._web_step(0.02);
+        worst = Math.max(worst, now() - t0);
+      }
+      return { px: Buffer.from(m.HEAPU8.slice(p, p + W * H * 4)), worst };
+    };
+    const without = await draw(null), with_ = await draw(snapshot);
+    const ok = !with_.px.equals(without.px) && with_.worst < 20;
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} teletext  worst ${with_.worst.toFixed(2).padStart(6)} ms  ${with_.px.equals(without.px) ? "same picture as without" : "differs from"} the snapshot-less one`);
   }
   process.exit(bad ? 1 : 0);
 });
