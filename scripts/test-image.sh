@@ -28,12 +28,11 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tvtv-$me.XXXXXX")
 run_id=$$-${work##*.}
 label=tvtv-check=$run_id
 # An interrupted run: its clients may still be creating containers, so take them down until every
-# client has gone. A finished run has none left, --rm did it.
+# client has gone and no container is left to hold the image. A finished run has none, --rm did it.
 cleanup() {
   trap '' INT TERM HUP
   local ids tries=0
-  while [[ -n $(jobs -rp) ]]; do
-    ids=$(docker ps -aq --filter "label=$label") || true
+  while ids=$(docker ps -aq --filter "label=$label") || true; [[ -n $ids || -n $(jobs -rp) ]]; do
     # shellcheck disable=SC2086 # one id per word
     [[ -z $ids ]] || docker rm -f $ids > /dev/null 2>&1 || true
     ((++tries < 60)) || { echo "$me: containers may be left: docker ps -a --filter label=$label" >&2; break; }
