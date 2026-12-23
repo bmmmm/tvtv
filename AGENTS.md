@@ -9,10 +9,10 @@ the framebuffer, a remote over SSH, social channels fed from Mastodon by a bridg
 scripts/check.sh [file...]    # shellcheck and tests/*.bats on Linux, in Docker; e.g. ctl social
 make preview                  # build/preview, the scenes offscreen; needs the two fonts in fonts/
 build/preview crt frames out 3.0 9.5   # <scene> frames|seq|bench|probe, see README.md
-make sim                      # simulator in the browser on 127.0.0.1:8101 (SIM_PORT), needs Docker;
-                              # being added on another branch
-make site check-site          # what CI runs: the website (emcc, pandoc, typst, node)
+make sim                      # simulator in the browser on 127.0.0.1:8101 (SIM_PORT), needs Docker
+make site check-site          # the website as CI builds it (emcc, pandoc, typst, node, python3, fonts/)
 scripts/deploy.sh [-n]        # rsync to the Pi, make, restart there; -n: dry run
+scripts/deploy.sh --setup     # after a change to units, sudo rules or root's programs (tv-dispatch)
 ```
 
 ## Layout
