@@ -24,15 +24,24 @@ jobs_max=${CHECK_JOBS:-3}
 docker version --format '{{.Server.Version}}' > /dev/null ||
   die "Docker is not reachable (is the daemon or its VM running? DOCKER_HOST? a sandbox without the socket?)"
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/tvtv-$me.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/tvtv-$me.XXXXXX") || die "no directory for temporary files"
 run_id=$$-${work##*.}
 label=tvtv-check=$run_id
+# Whether a docker client of this run is left. bash may go on listing a job as running that it has
+# reaped, when a signal ended the wait for it: hence the look at the process.
+clients() {
+  local pid
+  for pid in $(jobs -rp); do
+    if kill -0 "$pid" 2> /dev/null; then return 0; fi
+  done
+  return 1
+}
 # An interrupted run: its clients may still be creating containers, so take them down until every
 # client has gone and no container is left to hold the image. A finished run has none, --rm did it.
 cleanup() {
   trap '' INT TERM HUP
   local ids tries=0
-  while ids=$(docker ps -aq --filter "label=$label") || true; [[ -n $ids || -n $(jobs -rp) ]]; do
+  while ids=$(docker ps -aq --filter "label=$label") || true; [[ -n $ids ]] || clients; do
     # shellcheck disable=SC2086 # one id per word
     [[ -z $ids ]] || docker rm -f $ids > /dev/null 2>&1 || true
     ((++tries < 60)) || { echo "$me: containers may be left: docker ps -a --filter label=$label" >&2; break; }

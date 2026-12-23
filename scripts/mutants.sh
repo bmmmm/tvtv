@@ -23,9 +23,10 @@
 #              load for instance, or a show that never came up, which turns every test red, proves
 #              nothing. Both sets are shown.
 #   SURVIVED   all tests of the file ran and passed
-#   BROKEN     no test gave a verdict: the mutant does not parse or build, setup or teardown died,
-#              a timeout (600 s), tests skipped or missing, a Docker error. A mutant that does not
-#              build is BROKEN and not killed: that would measure the compiler, not the tests.
+#   BROKEN     not every test gave a verdict: the mutant does not parse or build, setup or teardown
+#              died (of one test is enough: that one checked nothing), a timeout (600 s), tests
+#              skipped or missing, a Docker error. A mutant that does not build is BROKEN and not
+#              killed: that would measure the compiler, not the tests.
 #   STALE      old does not occur exactly once any more
 # Exit 0 if every mutant has the verdict its line expects, 1 if not, 2 if nothing could be said
 # (usage, a list with mistakes or missing, no Docker, an image that does not build). MISMATCH,

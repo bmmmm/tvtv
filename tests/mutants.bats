@@ -106,7 +106,7 @@ BATS
   done
 }
 
-@test "one whose setup dies is red like one that fails by itself, once there is such a one" {
+@test "the setup of one test dies, another one fails by itself: BROKEN, listed or not" {
   control
   mutant killed 'limit=3' 'limit=4' second
   mutant killed 'limit=3' 'limit=4' 'second | first'
@@ -117,10 +117,10 @@ setup() { source src/thing.sh; [ "$limit" = 3 ] || [ "$BATS_TEST_NUMBER" -eq 2 ]
 %test "second" { [ "$limit" = 3 ]; }
 BATS
   try 2
-  is MISMATCH 'listed: "second"; red: "first", "second"'
+  is BROKEN 'setup or teardown died: "first"'
   cp "$T/before" src/thing.sh
   try 3
-  is killed 'by "first", "second"'
+  is BROKEN 'setup or teardown died: "first"'
 }
 
 @test "other tests red than the listed ones, one more, one less: MISMATCH, both sets shown" {
@@ -221,14 +221,24 @@ BATS
 @test "what bats says has to add up when a listed test is red, too: every other one was run" {
   control
   mutant killed 'limit=3' 'limit=4'
+  mutant killed 'limit=3' 'limit=4' 'the limit is 3 | the name is thing'
   cp src/thing.sh "$T/before"
-  printf '#!/bin/sh\nprintf "$TAP"\nexit 1\n' > "$T/bin/bats"
+  printf '#!/bin/sh\nprintf "$TAP"\n[ "$CODE" != KILL ] || kill -9 $$\nexit "$CODE"\n' > "$T/bin/bats"
   chmod +x "$T/bin/bats"
-  export PATH="$T/bin:$PATH" TAP='1..2\nnot ok 1 the limit is 3\nok 2 b\n'
+  export PATH="$T/bin:$PATH" TAP='1..2\nnot ok 1 the limit is 3\nok 2 b\n' CODE=1
   try 2
   is killed 'by "the limit is 3"'
   cp "$T/before" src/thing.sh
+  CODE=0 try 2
+  is BROKEN 'bats exit 0, 1 of 2 tests passed, 0 skipped, 1 red'
+  cp "$T/before" src/thing.sh
+  CODE=KILL try 2
+  is BROKEN 'bats exit -9, 1 of 2 tests passed, 0 skipped, 1 red'
+  cp "$T/before" src/thing.sh
   TAP='1..2\nnot ok 1 the limit is 3\n' try 2
+  is BROKEN 'bats exit 1, 0 of 2 tests passed, 0 skipped, 1 red'
+  cp "$T/before" src/thing.sh
+  TAP='1..2\nnot ok 1 the limit is 3\n' try 3 # the listed one that is not red was not run
   is BROKEN 'bats exit 1, 0 of 2 tests passed, 0 skipped, 1 red'
 }
 
@@ -340,36 +350,85 @@ BATS
 
 # stand-ins: docker builds by unpacking the tree and runs a command in a copy of that; the
 # container of the mutant $NO_CONTAINER cannot start, that of $KILLED_CONTAINER dies after its
-# verdict, that of $NO_LOG leaves no output, that of $SLOW takes a minute; with $NO_BUILD the build
-# fails after its first layers, with $NO_GIT git does
+# verdict, that of $NO_LOG leaves no output, that of $SLOW runs until it is removed, that of $ORPHAN
+# stays when its client has gone, that of $LATE is a $SLOW one that is there only 2 s after the test
+# says so; with $NO_BUILD the build fails after its first layers, with $NO_GIT git does. Containers
+# and images are files with their label in them, one each belongs to another run.
 fakes() {
+  mkdir "$T/containers" "$T/images"
+  echo tvtv-check=another-run | tee "$T/containers/foreign" > "$T/images/foreign"
   cat > "$T/bin/docker" << SH
 #!/usr/bin/env bash
+cd "$T" || exit 1
+# labelled <dir> <arguments>: the files there with the label that --filter names, all without it
+labelled() {
+  local dir=\$1 want= f label
+  while shift; ((\$#)); do [[ \$1 != --filter ]] || want=\${2#label=}; done
+  for f in "\$dir"/*; do
+    [[ -e \$f ]] || continue
+    label=\$(< "\$f")
+    [[ -n \$want && \$label != "\$want" && \${label%%=*} != "\$want" ]] || echo "\${f##*/}"
+  done
+}
 case \$1 in
   version) echo 1 ;;
+  ps) labelled containers "\$@" ;;
+  images) labelled images "\$@" ;;
+  rm) shift 2 && cd containers && rm "\$@" ;;
+  rmi)
+    # a container holds its image
+    [[ \$2 == --no-prune && -z \$(labelled containers --filter "label=\$(< images/an-image)") ]] || exit 1
+    shift 2 && cd images && rm "\$@" ;;
   build)
-    while [[ \$1 != --iidfile ]]; do shift; done
-    echo an-image > "\$2"
-    rm -rf "$T/image" && mkdir "$T/image" && tar -xf - -C "$T/image"
+    run=none
+    while ((\$#)); do
+      case \$1 in --iidfile) echo an-image > "\$2" ;; --build-arg) run=\${2#RUN=} ;; esac
+      shift
+    done
+    echo "tvtv-check=\$run" > images/an-image
+    rm -rf tree-in-image && mkdir tree-in-image && tar -xf - -C tree-in-image
     [[ -z \${NO_BUILD-} ]] || { echo "it does not build"; exit 1; } ;;
-  images) [[ ! -d "$T/image" ]] || echo an-image ;;
-  rmi) [[ \$* == "rmi --no-prune an-image" ]] && rm -r "$T/image" ;;
   run)
-    while [[ \$1 != an-image ]]; do shift; done
+    label=
+    while [[ \$1 != an-image ]]; do [[ \$1 != --label ]] || label=\$2; shift; done
     shift
-    [[ \${*: -1} != "\${NO_CONTAINER-}" ]] || { echo "docker: no space left" >&2; exit 125; }
-    [[ \${*: -1} != "\${SLOW-}" ]] || exec sleep 60 3>&-
+    what=\${*: -1} me=c\$\$
+    [[ \$what != "\${NO_CONTAINER-}" ]] || { echo "docker: no space left" >&2; exit 125; }
+    if [[ \$what == "\${LATE-}" ]]; then
+      exec 3>&-
+      touch waiting
+      until [[ -e go ]]; do sleep 0.1; done
+      sleep 2
+      touch late
+    fi
+    echo "\$label" > "containers/\$me"
+    if [[ \$what == "\${LATE-}" || \$what == "\${SLOW-}" ]]; then
+      exec 3>&-
+      # or until the run has ended without that
+      while [[ -e containers/\$me ]] && compgen -G 'tvtv-mutants.*' > /dev/null; do sleep 0.1; done
+      exit 137
+    fi
+    [[ \$what != "\${ORPHAN-}" ]] || exit 1
     box=\$(mktemp -d "$T/box.XXXXXX")
-    cp -a "$T/image/." "\$box" && cd "\$box" || exit 1
-    [[ \${*: -1} != "\${NO_LOG-}" ]] || rm "$T"/tvtv-mutants.*/"\$NO_LOG.log"
-    [[ \${*: -1} != "\${KILLED_CONTAINER-}" ]] || { "\$@"; exit 137; }
-    "\$@" ;;
+    cp -a tree-in-image/. "\$box"
+    [[ \$what != "\${NO_LOG-}" ]] || rm tvtv-mutants.*/"\$NO_LOG.log"
+    rc=0
+    (cd "\$box" && "\$@") || rc=\$?
+    rm "containers/\$me"
+    [[ \$what != "\${KILLED_CONTAINER-}" ]] || rc=137
+    exit "\$rc" ;;
 esac
 SH
   printf '#!/bin/sh\n[ -z "$NO_GIT" ] || exit 128\nfind . -type f -printf "%%P\\0"\n' > "$T/bin/git"
   chmod +x "$T/bin/docker" "$T/bin/git"
   export PATH="$T/bin:$PATH" TMPDIR="$T"
   unset CHECK_JOBS
+}
+
+# nothing is left of a run, and what belongs to the other one is still there
+only_the_foreign() {
+  [ "$(cd "$T" && echo containers/* images/*)" = "containers/foreign images/foreign" ] || return 1
+  [ -z "$(find "$T" -maxdepth 1 -name 'tvtv-mutants.*')" ]
 }
 
 @test "mutants.sh: every verdict as expected: OK, exit 0, the tree as it was" {
@@ -423,7 +482,7 @@ SH
   [[ $output == *$'\n'"FAIL  thing:1 killed, not SURVIVED, "*' s, by "always red"'* ]]
 }
 
-@test "mutants.sh: no image or no list of the tree: exit 2 and the reason" {
+@test "mutants.sh: no image, no list of the tree or no temporary files: exit 2 and the reason" {
   fakes
   control
   NO_BUILD=1 run scripts/mutants.sh
@@ -434,23 +493,61 @@ SH
   echo "$output"
   [ "$status" -eq 2 ]
   [ "$output" = "mutants: git cannot list the tree" ]
+  TMPDIR=$T/gone run scripts/mutants.sh
+  echo "$output"
+  [ "$status" -eq 2 ]
+  [[ $output == *"mutants: no directory for temporary files" ]]
 }
 
 @test "mutants.sh: the image goes with the run, also when it does not build or the run is stopped" {
   fakes
   control
   run scripts/mutants.sh
+  echo "$output"
   [ "$status" -eq 0 ]
-  [ ! -e "$T/image" ]
+  only_the_foreign
   NO_BUILD=1 run scripts/mutants.sh
   [ "$status" -eq 2 ]
-  [ ! -e "$T/image" ]
-  SLOW=thing:1 run timeout 5 scripts/mutants.sh
+  only_the_foreign
+  # the signal for the script only: with its client gone, too, it is chance which one ends first
+  SLOW=thing:1 run timeout --foreground 5 scripts/mutants.sh
   echo "$output"
   [ "$status" -eq 124 ]
   [[ $output == *"== mutants: 1, "* ]]
-  [ ! -e "$T/image" ]
-  [ -z "$(find "$T" -maxdepth 1 -name 'tvtv-mutants.*')" ]
+  [[ $output != *"may be left"* ]]
+  only_the_foreign
+}
+
+@test "mutants.sh: a container whose client has gone is taken down, one that comes late, too" {
+  fakes
+  control
+  ORPHAN=thing:1 run scripts/mutants.sh
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ $output != *"may be left"* ]]
+  only_the_foreign
+  # its client goes on after the signal and creates the container
+  LATE=thing:1 scripts/mutants.sh > "$T/out" 2>&1 3>&- &
+  local pid=$! rc=0
+  for _ in $(seq 100); do [ -e "$T/waiting" ] && break; sleep 0.1; done
+  kill "$pid"
+  touch "$T/go"
+  wait "$pid" || rc=$?
+  cat "$T/out"
+  [ "$rc" -eq 143 ]
+  [ -e "$T/late" ]
+  only_the_foreign
+}
+
+@test "mutants.sh: a job that bash lists although its process has gone does not hold up the end" {
+  fakes
+  control
+  jobs() { echo 99999999; } # above any pid
+  export -f jobs
+  run scripts/mutants.sh
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ $output != *"may be left"* ]]
 }
 
 @test "mutants.sh: a container that does not start or dies after its verdict: BROKEN" {

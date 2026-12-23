@@ -149,29 +149,30 @@ def build(file):
 def judge(code, tap, tests, listed):
     """The verdict on bats' exit code and TAP output, for a file with that many tests, of which the
     listed ones have to go red (none are listed for a control)."""
-    red, judged, passed, skipped, plan = [], 0, 0, 0, None
+    red, dead, passed, skipped, plan = [], [], 0, 0, None
     for part in re.split(r"^(?=ok |not ok |1\.\.)", tap, flags=re.M):
         line, _, notes = part.partition("\n")
         if m := re.fullmatch(r"1\.\.(\d+)", line):
             plan = int(m[1])
         elif m := re.fullmatch(r"not ok \d+ (.*)", line):
             red.append(m[1])
-            if m[1] not in FIXTURE and not re.search(r"^# +\(?from function `(setup|teardown)' in test file", notes, re.M):
-                judged += 1
+            if m[1] in FIXTURE or re.search(r"^# +\(?from function `(setup|teardown)' in test file", notes, re.M):
+                dead.append(m[1])
         elif re.fullmatch(r"ok \d+ .* # skip( .*)?", line):
             skipped += 1
         elif re.fullmatch(r"ok \d+ .*", line):
             passed += 1
-    if red and not judged:
-        raise Broken(f"setup or teardown died: {red[0]}")
-    if listed and red and set(red) != listed:
+    if dead:
+        raise Broken(f"setup or teardown died: {names(dead)}")
+    # first whether every test was run, then which are red: half a run says nothing about the rest
+    whole = tests > 0 and plan == tests and passed + len(red) == tests
+    if not whole or code != (1 if red else 0):
+        raise Broken(f"bats exit {code}, {passed} of {tests} tests passed, {skipped} skipped, {len(red)} red")
+    if not red:
+        return "SURVIVED", f"all {passed} tests passed"
+    if listed and set(red) != listed:
         return "MISMATCH", f"listed: {names(sorted(listed))}; red: {names(red)}"
-    if tests > 0 and plan == tests and passed + len(red) == tests:
-        if red:
-            return "killed", f"by {names(red)}"
-        if code == 0:
-            return "SURVIVED", f"all {passed} tests passed"
-    raise Broken(f"bats exit {code}, {passed} of {tests} tests passed, {skipped} skipped, {len(red)} red")
+    return "killed", f"by {names(red)}"
 
 
 def names(tests):
