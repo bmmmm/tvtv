@@ -32,7 +32,8 @@ PARTS=(src slides system tools third_party Makefile)
 # rsync goes by content (-c) and keeps no source times (no -t): a changed file gets the time of
 # its transfer, an unchanged one keeps its own. On the Pi an object is dated from the start of its
 # compile, so a file that arrived later is newer than it, and what is dated after the Pi's clock is
-# built again (Makefile).
+# built again (Makefile). Not covered: a clock set right between the transfer and make. The file
+# then has the old time, and an object from before the power cut is newer without being dated ahead.
 cd "$(dirname "$0")/.."
 
 render_unit() { sed "s|@TVTV_HOME@|$DIR|g; s|@TVTV_USER@|$USER_REMOTE|g" "system/$1"; }
