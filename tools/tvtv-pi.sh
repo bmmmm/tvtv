@@ -208,6 +208,8 @@ staging() { # the Pi's paths matching the globs, one per line, without TVTV_ROOT
 cmd_check() {
   local n x problems=0 claimed=() u dep
   problem() { echo "problem: $*"; problems=$((problems + 1)); }
+  # The site's packet filter: no component, so that no remove ever takes it (docs/pi.md).
+  claimed+=(/etc/systemd/system/tvtv-guard.service)
   mapfile -t names < <(components)
   local live=()
   for n in "${names[@]}"; do load "$n"; [[ -n $M_REMOVED ]] || live+=("$n"); done

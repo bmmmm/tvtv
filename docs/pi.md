@@ -10,7 +10,8 @@ project is a guest: it puts its files where this page says, and it writes a list
 |---|---|---|---|
 | `show` | tvtv | the show on tty1, the remote (`ssh zapper`), Doom, the base | – |
 | `social` | dem02socialTV | tvtv-social, Mastodon to the social channels 24 to 26 | `show` |
-| `pages` | not public yet | planned, not installed: tvtv-pages, the teletext pages of the notice board for channel 27 | `show` |
+| `pages` | not public yet | tvtv-pages, the teletext pages of the notice board for channel 27 | `show` |
+| `pages-web` | not public yet | tvtv-pages-web, the website of the notice board | `pages` |
 
 The AV input (streams, clips) and the native Doom engine on tvtv's branches `feat/av` and
 `feat/doom` take the names `av` and `doom` when they land, with units `tvtv-av.*` and `tvtv-doom.*`.
@@ -40,11 +41,11 @@ outside runs in a sandbox of its own (`DynamicUser=`, no devices, read-only syst
 The socket sits next to `/run/tvtv-<component>/`, not in it: a socket unit's file must outlive the
 service, and systemd removes a `DynamicUser=` service's runtime directory when it stops.
 
-`pages` (planned, not installed) is to differ here, with two control sockets:
+`pages` differs here, with two control sockets:
 `/run/tvtv-pages.sock`, root's and 0600, for the page edition and the status, and
 `/run/tvtv-pages-list.sock`, 0660 with group `tvtv-pages-in`, for the ad list. Its snapshot in
-`/run/tvtv-pages/` is to be readable only through the group `tvtv-pages-out`, which the show gets
-by a drop-in (`SupplementaryGroups=`); nobody has tried that on the Pi. Two of its files are not in
+`/run/tvtv-pages/` is readable only through the group `tvtv-pages-out`, which the show gets
+by a drop-in (`SupplementaryGroups=`); on the Pi since 2026-12-24. Two of its files are not in
 its component list, because `tvtv-pi` refuses both paths in a guest's (`own_path`):
 `/etc/sysusers.d/50-tvtv-pages.conf`, which makes the two groups, and the show's drop-in. Whoever
 removes the component removes those two by hand.
@@ -62,9 +63,11 @@ Measured as root on the Pi with transient units on 2026-12-23 (systemd 257, kern
 | `ProtectSystem=strict`, `LoadCredential=` | yes | |
 | `DynamicUser=` with `RuntimeDirectory=` | yes | the user's name does not resolve (`id -un` fails): where a file is shared through a group, use a static system user |
 
-The Pi has a firewall set up by hand, nothing in this repo makes it: loopback and SSH come in,
-nothing else. Not measured: the hand-over of a guest's snapshot
-through a group, and what a guest costs the show in frames per second.
+The Pi has a firewall set up by hand, nothing in this repo makes it (its unit is
+`tvtv-guard.service`; `tvtv-pi check` knows it, and no list names it, so that no `remove` can take
+it): loopback and SSH come in, nothing else. Measured on 2026-12-24 with `pages` and `pages-web`
+installed, without pages or visitors: the show reads the guest's snapshot through the group, and all
+19 scenes keep 50 fps. Not measured: the frame rate with real pages and with visitors.
 
 ## Names
 

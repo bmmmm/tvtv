@@ -90,6 +90,17 @@ LIST
   [[ $output != *"tvtv-show.service.d"* ]]
 }
 
+@test "check: the site's packet filter needs no list, its neighbours do" {
+  : > "$TVTV_ROOT/etc/systemd/system/tvtv-guard.service"
+  run tools/tvtv-pi.sh check
+  echo "$output"
+  [ "$status" -eq 0 ]
+  : > "$TVTV_ROOT/etc/systemd/system/tvtv-guard.socket"
+  run tools/tvtv-pi.sh check
+  [ "$status" -eq 1 ]
+  [[ $output == *"unclaimed: /etc/systemd/system/tvtv-guard.socket"* ]]
+}
+
 @test "check: what was there before docs/pi.md is named" {
   : > "$TVTV_ROOT/etc/systemd/system/bc101.service"
   : > "$TVTV_ROOT/etc/sudoers.d/tvtv-deploy"

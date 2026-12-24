@@ -1,3 +1,5 @@
 # mutants for tests/pi.bats; the format: scripts/mutants.sh
 SURVIVED	tools/tvtv-pi.sh	# Nor one that shares a path	# And none that shares a path	-	control: a comment
 killed	tools/tvtv-pi.sh	[[ $n != show ]] || die 1 "the show is the base	true || die 1 "the show is the base	remove: not the base, not what another needs, not an unsound list	the base could be removed under the other components
+killed	tools/tvtv-pi.sh	claimed+=(/etc/systemd/system/tvtv-guard.service)	true	check: the site's packet filter needs no list, its neighbours do	the site's packet filter would be reported as nobody's
+killed	tools/tvtv-pi.sh	claimed+=(/etc/systemd/system/tvtv-guard.service)	claimed+=(/etc/systemd/system/tvtv-guard.{service,socket})	check: the site's packet filter needs no list, its neighbours do	other units beside the packet filter would go unnoticed
