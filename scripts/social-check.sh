@@ -22,7 +22,7 @@ DIR=tvtv-deploy/social-check # in that login's home, the check's own copy (docs/
 # What the check builds and runs. src/ whole, as the Makefile takes every file in it, so --delete
 # there: a file gone from the tree must not be built on the Pi.
 PARTS=(Makefile src tools/social-pi-check.sh tools/preview.c tools/gen-visuals.sh tests/dem0-check.c
-  tests/social-check.c tests/mksnap.py tests/dem0-vectors.txt)
+  tests/snapcheck.h tests/social-check.c tests/mksnap.py tests/dem0-vectors.txt)
 cd "$(dirname "$0")/.."
 
 if [[ ${1:-} == -n ]]; then

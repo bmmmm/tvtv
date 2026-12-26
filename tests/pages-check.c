@@ -19,29 +19,18 @@
 //   pages-check bench <file> <n>         average time of a whole check and the longest of one slice
 #include "core.h"
 #include "pages.h"
+#include "snapcheck.h"
 #include "scenes.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <unistd.h>
 
 static uint8_t data[PAGES_SIZE + 64];
 static int64_t fake_now;
 
 static int64_t fake_clock(void) { return fake_now; }
-
-static size_t load(const char *path) {
-    FILE *f = fopen(path, "rb");
-    if (!f) {
-        perror(path);
-        exit(2);
-    }
-    size_t n = fread(data, 1, sizeof data, f);
-    fclose(f);
-    return n;
-}
 
 static void summary(const Pages *p) {
     int composed = 0;
@@ -50,38 +39,19 @@ static void summary(const Pages *p) {
            composed, p->code[0] ? p->code : "-");
 }
 
-// its own CRC, not the reader's
-static uint32_t crc32(const uint8_t *b, size_t n) {
-    static uint32_t tab[256];
-    if (!tab[1])
-        for (uint32_t i = 0; i < 256; i++) {
-            uint32_t c = i;
-            for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-            tab[i] = c;
-        }
-    uint32_t c = 0xFFFFFFFFu;
-    for (size_t i = 0; i < n; i++) c = tab[(c ^ b[i]) & 255] ^ (c >> 8);
-    return ~c;
-}
-
 static void fix_crc(uint8_t *b) {
     uint32_t c = crc32(b, PAGES_SIZE - 4);
     for (int k = 0; k < 4; k++) b[PAGES_SIZE - 4 + k] = (uint8_t)(c >> (8 * k));
 }
 
-static uint32_t seed;
-static uint32_t next(void) {
-    seed ^= seed << 13;
-    seed ^= seed >> 17;
-    seed ^= seed << 5;
-    return seed;
-}
-
 static void held(void) {
     const Pages *p = pages_get();
-    const char *err = pages_error();
-    if (p) printf("%lld %s\n", (long long)p->written_at, *err ? err : "ok");
-    else printf("none %s\n", *err ? err : "ok");
+    held_line(p != NULL, p ? (unsigned long long)p->written_at : 0, pages_error());
+}
+
+static void look(void) {
+    pages_poll(1);
+    held();
 }
 
 static double now_s(void) {
@@ -102,28 +72,11 @@ int main(int argc, char **argv) {
     static Pages p;
     if (argc >= 4 && !strcmp(argv[1], "watch")) {
         setenv("BC101_PAGES", argv[2], 1);
-        for (int i = 3; i < argc; i++) {
-            char tmp[1024];
-            snprintf(tmp, sizeof tmp, "%s.tmp", argv[2]);
-            if (!strcmp(argv[i], "-")) {
-                unlink(argv[2]);
-            } else {
-                size_t n = load(argv[i]);
-                FILE *f = fopen(tmp, "wb");
-                if (!f || fwrite(data, 1, n, f) != n || fclose(f) || rename(tmp, argv[2])) {
-                    perror(tmp);
-                    return 2;
-                }
-            }
-            pages_poll(1);
-            held();
-        }
-        return 0;
+        return watch(argv[2], argv + 3, argc - 3, data, sizeof data, look);
     }
     if (argc == 3 && !strcmp(argv[1], "poll")) {
         setenv("BC101_PAGES", argv[2], 1);
-        pages_poll(1);
-        held();
+        look();
         return 0;
     }
     if (argc >= 4 && (!strcmp(argv[1], "clock") || !strcmp(argv[1], "age"))) {
@@ -146,7 +99,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (argc == 3 && !strcmp(argv[1], "bytes")) {
-        size_t n = load(argv[2]);
+        size_t n = load(argv[2], data, sizeof data);
         valid_or_die(&p, argv[2], n);
         uint8_t *cell = data + 64 + 8 + 40 * 5; // entry 0, row 5, column 0
         for (int b = 0; b < 256; b++) {
@@ -160,7 +113,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (argc == 5 && !strcmp(argv[1], "fuzz")) {
-        size_t n = load(argv[2]);
+        size_t n = load(argv[2], data, sizeof data);
         valid_or_die(&p, argv[2], n);
         static uint8_t orig[PAGES_SIZE];
         memcpy(orig, data, sizeof orig);
@@ -212,7 +165,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (argc == 4 && !strcmp(argv[1], "bench")) {
-        size_t n = load(argv[2]);
+        size_t n = load(argv[2], data, sizeof data);
         valid_or_die(&p, argv[2], n);
         int rounds = atoi(argv[3]);
         double a = now_s();
@@ -237,7 +190,7 @@ int main(int argc, char **argv) {
     }
     int bad = 0;
     for (int i = 1; i < argc; i++) {
-        size_t n = load(argv[i]);
+        size_t n = load(argv[i], data, sizeof data);
         const char *why = pages_parse(&p, data, n);
         if (why) {
             printf("bad: %s\n", why);

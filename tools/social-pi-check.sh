@@ -60,7 +60,7 @@ fi
 cd "$(dirname "$0")/.." || exit 2
 cc=${CC:-cc}
 for f in Makefile src/dem0.c src/social.c tools/preview.c tools/gen-visuals.sh tests/dem0-check.c \
-  tests/social-check.c tests/mksnap.py tests/dem0-vectors.txt; do
+  tests/snapcheck.h tests/social-check.c tests/mksnap.py tests/dem0-vectors.txt; do
   [[ -f $f ]] || {
     echo "$PWD/$f is missing: run this in a copy of the tree (scripts/social-check.sh makes one)" >&2
     exit 2

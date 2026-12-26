@@ -114,12 +114,12 @@ SH
   [[ $output == *"dem0 bench: budget 600000, 10 pictures each;"* ]]
   [[ $output == *"suggested BC101_DEM0_BUDGET for 10 ms per picture"* ]]
   [ "$(cat "$T/bin/rsync.args")" = "-aR --delete --rsync-path=mkdir -p tvtv-deploy/social-check && rsync Makefile src tools/social-pi-check.sh tools/preview.c \
-tools/gen-visuals.sh tests/dem0-check.c tests/social-check.c tests/mksnap.py tests/dem0-vectors.txt pi-test:tvtv-deploy/social-check/" ]
+tools/gen-visuals.sh tests/dem0-check.c tests/snapcheck.h tests/social-check.c tests/mksnap.py tests/dem0-vectors.txt pi-test:tvtv-deploy/social-check/" ]
   [ "$(cat "$T/bin/ssh.args")" = "pi-test bash tvtv-deploy/social-check/tools/social-pi-check.sh --quick" ]
   # the copy is the parts, src whole and nothing else from the tree
   run bash -c 'cd "$1/tvtv-deploy/social-check" && find . -type f ! -path "./src/*" | LC_ALL=C sort' _ "$T/pi"
   [ "$output" = "$(printf './%s\n' Makefile tests/dem0-check.c tests/dem0-vectors.txt tests/mksnap.py \
-    tests/social-check.c tools/gen-visuals.sh tools/preview.c tools/social-pi-check.sh)" ]
+    tests/snapcheck.h tests/social-check.c tools/gen-visuals.sh tools/preview.c tools/social-pi-check.sh)" ]
   diff -r src "$T/pi/tvtv-deploy/social-check/src"
   # a file gone from src goes there too, at the next run
   touch "$T/pi/tvtv-deploy/social-check/src/gone.c"
