@@ -9,6 +9,7 @@
 #include "remote.h"
 #include "ctl.h"
 
+#include <errno.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -571,6 +572,30 @@ static int read_key(int timeout_ms) {
     return K_NONE;
 }
 
+// Runs the dispatcher on this terminal until it is done. Its exit code, or that nothing could be
+// started, stays on screen until a key; a signal counts as 1 with signal_fails, else as a normal end.
+static void dispatch(const char *d, const char *verb, const char *arg, int signal_fails, int always_show) {
+    pid_t pid = fork();
+    if (pid == 0) {
+        execl(d, d, verb, arg, (char *)NULL);
+        _exit(127);
+    }
+    int st = 0, rc = 1;
+    if (pid < 0) {
+        printf("\n%s", strerror(errno));
+    } else {
+        waitpid(pid, &st, 0);
+        rc = WIFEXITED(st) ? WEXITSTATUS(st) : signal_fails;
+    }
+    if (rc || always_show) {
+        printf("\n[rc %d]  weiter mit einer Taste ", rc);
+        fflush(stdout);
+        raw_only();
+        read_key(60000);
+    }
+    raw_on();
+}
+
 // Deleting goes through the dispatcher, which checks the key's role again and rebuilds the show.
 static void delete_visual(const char *name) {
     const char *d = getenv("TVTV_DISPATCH");
@@ -581,18 +606,7 @@ static void delete_visual(const char *name) {
     raw_off();
     printf("\x1b[2J\x1b[H$ zapper rm %s\n", name);
     fflush(stdout);
-    pid_t pid = fork();
-    if (pid == 0) {
-        execl(d, d, "rm", name, (char *)NULL);
-        _exit(127);
-    }
-    int st = 0;
-    if (pid > 0) waitpid(pid, &st, 0);
-    printf("\n[rc %d]  weiter mit einer Taste ", WIFEXITED(st) ? WEXITSTATUS(st) : 1);
-    fflush(stdout);
-    raw_only();
-    read_key(60000);
-    raw_on();
+    dispatch(d, "rm", name, 1, 1);
     fetch_list();
     fetch_status();
     R.dirty = 1;
@@ -607,20 +621,7 @@ static void play_doom(void) {
         return;
     }
     raw_off();
-    pid_t pid = fork();
-    if (pid == 0) {
-        execl(d, d, "doom", (char *)NULL);
-        _exit(127);
-    }
-    int st = 0;
-    if (pid > 0) waitpid(pid, &st, 0);
-    if (WIFEXITED(st) && WEXITSTATUS(st) != 0) { // a refusal; Doom itself ends with 0 or a signal
-        printf("\n[rc %d]  weiter mit einer Taste ", WEXITSTATUS(st));
-        fflush(stdout);
-        raw_only();
-        read_key(60000);
-    }
-    raw_on();
+    dispatch(d, "doom", NULL, 0, 0); // Doom itself ends with 0 or a signal: only a refusal shows
     fetch_status();
     R.dirty = 1;
 }

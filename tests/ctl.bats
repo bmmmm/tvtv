@@ -111,6 +111,39 @@ ctl() { ./bc101 ctl -s "$SOCK" "$@"; }
   [[ $output == *"0-9 Programm"* ]]
 }
 
+# zapper <keys> [--no-fork]: the keys on the zapper, its dispatcher a stand-in that ends as $END says
+zapper() {
+  printf '#!/bin/sh\necho "ran $*"\neval "$END"\n' > "$BATS_TEST_TMPDIR/dispatch"
+  chmod +x "$BATS_TEST_TMPDIR/dispatch"
+  TVTV_DISPATCH=$BATS_TEST_TMPDIR/dispatch timeout 20 python3 tests/zapper.py ./tvctl "$BATS_TEST_TMPDIR/sock" "$@"
+}
+
+@test "zapper: deleting a visual and Doom run the dispatcher; its exit code is shown, for Doom only a refusal" {
+  END="exit 0" run zapper xy
+  [[ $output == *"ran rm blink"*"[rc 0]  weiter"* ]]
+  rm "$BATS_TEST_TMPDIR/sock"
+  END='kill -TERM $$' run zapper xy
+  [[ $output == *"ran rm blink"*"[rc 1]  weiter"* ]]
+  rm "$BATS_TEST_TMPDIR/sock"
+  END="exit 3" run zapper d
+  [[ $output == *"ran doom"*"[rc 3]  weiter"* ]]
+  rm "$BATS_TEST_TMPDIR/sock"
+  for END in "exit 0" 'kill -TERM $$'; do
+    export END
+    run zapper d
+    [[ $output == *"ran doom"* && $output != *"[rc "* ]]
+    rm "$BATS_TEST_TMPDIR/sock"
+  done
+}
+
+@test "zapper: a dispatcher that cannot be started is an error, for deleting and for Doom" {
+  END="exit 0" run zapper xy --no-fork
+  [[ $output == *"Resource temporarily unavailable"*"[rc 1]  weiter"* && $output != *"ran "* ]]
+  rm "$BATS_TEST_TMPDIR/sock"
+  END="exit 0" run zapper d --no-fork
+  [[ $output == *"Resource temporarily unavailable"*"[rc 1]  weiter"* && $output != *"ran "* ]]
+}
+
 @test "reexec keeps the mode and the channel" {
   ctl tune 9 > /dev/null
   sleep 4
