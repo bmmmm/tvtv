@@ -195,6 +195,20 @@ EOF
   [ "${lines[3]}" = "social: $T/watched.bin turned down: crc" ]
 }
 
+@test "a snapshot that could not be opened or read is tried again, untouched, and said once" {
+  snap "$T/locked.bin" '{"seq": 5}'
+  chmod 000 "$T/locked.bin"
+  retry() { "$CHECK" retry "$@" 2> "$T/retry.err"; }
+  run retry "$T/locked.bin"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf '%s\n' "none Permission denied" "none Permission denied" "5 ok")" ]
+  [ "$(cat "$T/retry.err")" = "social: $T/locked.bin turned down: Permission denied" ]
+  # a failed read is no short file: this one opens and then gives an I/O error
+  run "$CHECK" poll /proc/self/mem
+  [ "${lines[${#lines[@]} - 1]}" = "none Input/output error" ]
+}
+
 @test "the snapshot reader survives mutated files, with the CRC made right and without" {
   run "$CHECK" fuzz "$T/full.bin" 20000 101
   echo "$output"

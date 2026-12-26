@@ -4,6 +4,8 @@
 //   social-check watch <path> <file>...   moves each file to <path> in turn, as the bridge does, and
 //                                         says what the show then holds: "<seq|none> <why or ok>";
 //                                         a file "-" removes <path>
+//   social-check retry <path>             $BC101_SOCIAL at <path>, a file without permissions: two looks,
+//                                         then mode 0644 and a third, the file not written again
 //   social-check rotate <file> <cue> <n>  the events of the next n programs the dem0 scene plays,
 //                                         the program with event <cue> cued first (0: none)
 //   social-check overrun <file>           a file turned down at prog[0]'s source: has anything been
@@ -18,6 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static uint8_t data[SOCIAL_SIZE + 64];
@@ -100,6 +103,21 @@ int main(int argc, char **argv) {
         else printf("none %s\n", *err ? err : "ok");
         return 0;
     }
+    if (argc == 3 && !strcmp(argv[1], "retry")) {
+        setenv("BC101_SOCIAL", argv[2], 1);
+        for (int i = 0; i < 3; i++) {
+            if (i == 2 && chmod(argv[2], 0644)) {
+                perror(argv[2]);
+                return 2;
+            }
+            social_poll(1);
+            const Social *g = social_get();
+            const char *err = social_error();
+            if (g) printf("%llu %s\n", (unsigned long long)g->seq, *err ? err : "ok");
+            else printf("none %s\n", *err ? err : "ok");
+        }
+        return 0;
+    }
     if (argc == 3 && !strcmp(argv[1], "overrun")) {
         size_t n = load(argv[2]);
         const char *err = social_parse(&s, data, n);
@@ -147,7 +165,7 @@ int main(int argc, char **argv) {
         return passed ? 0 : 1; // none: all turned down early, the checks behind never ran
     }
     if (argc < 2) {
-        fprintf(stderr, "usage: social-check <file>... | watch <path> <file>... | rotate <file> <cue> <n> | fuzz <file> <n> <seed> | poll <path>\n");
+        fprintf(stderr, "usage: social-check <file>... | watch <path> <file>... | rotate <file> <cue> <n> | fuzz <file> <n> <seed> | poll <path> | retry <path>\n");
         return 2;
     }
     int bad = 0;

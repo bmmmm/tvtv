@@ -267,7 +267,12 @@ static const char *slurp(const char *path, size_t *n) {
     while (len < sizeof raw) {
         ssize_t r = read(fd, raw + len, sizeof raw - len);
         if (r < 0 && errno == EINTR) continue;
-        if (r <= 0) break;
+        if (r < 0) {
+            const char *why = strerror(errno);
+            close(fd);
+            return why;
+        }
+        if (!r) break;
         len += (size_t)r;
     }
     close(fd);
@@ -293,6 +298,11 @@ static void notice(const Social *s) {
     last_seq = s->seq;
 }
 
+static void turned_down(const char *path, const char *why) {
+    snprintf(error, sizeof error, "%s", why);
+    fprintf(stderr, "social: %s turned down: %s%s\n", path, why, have ? "; the last valid one stays" : "");
+}
+
 int social_poll(int force) {
     double tn = mono();
     if (!force && tn < due) return 0;
@@ -309,18 +319,22 @@ int social_poll(int force) {
     if (seen.valid && seen.dev == st.st_dev && seen.ino == st.st_ino && seen.size == st.st_size &&
         seen.sec == MTIME(st).tv_sec && seen.nsec == MTIME(st).tv_nsec)
         return 0;
+    size_t n = 0;
+    const char *err = slurp(path, &n);
+    if (err) { // tried again at the next look, as a chmod shows in none of the fields; said once
+        seen.valid = 0;
+        if (strcmp(error, err)) turned_down(path, err);
+        return 0;
+    }
     seen.valid = 1;
     seen.dev = st.st_dev;
     seen.ino = st.st_ino;
     seen.size = st.st_size;
     seen.sec = MTIME(st).tv_sec;
     seen.nsec = MTIME(st).tv_nsec;
-    size_t n = 0;
-    const char *err = slurp(path, &n);
-    if (!err) err = social_parse(&fresh, raw, n);
+    err = social_parse(&fresh, raw, n);
     if (err) {
-        snprintf(error, sizeof error, "%s", err);
-        fprintf(stderr, "social: %s turned down: %s%s\n", path, err, have ? "; the last valid one stays" : "");
+        turned_down(path, err);
         return 0;
     }
     error[0] = 0;
