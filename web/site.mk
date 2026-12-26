@@ -49,7 +49,7 @@ $(SOCIAL_AVATARS): $(SITE)/img/%: docs/img/% | $(SITE)
 
 # The scenes as WebAssembly; fonts and slides travel inside the module. Needs fonts/*.psf,
 # which `make` extracts on Debian/Ubuntu (console-setup) and the README explains for the Mac.
-$(SITE)/bc101.js: $(WEB_SRCS) src/core.h src/scenes.h src/social.h src/dem0.h src/pages.h src/teletext-font.h web/site.mk $(wildcard slides/*.txt) | $(SITE)
+$(SITE)/bc101.js: $(WEB_SRCS) src/core.h src/scenes.h src/social.h src/snapio.h src/dem0.h src/pages.h src/teletext-font.h web/site.mk $(wildcard slides/*.txt) | $(SITE)
 	@test -f fonts/big.psf -a -f fonts/small.psf || { echo "fonts/*.psf missing: run make (Linux) or copy them from the Pi (see README)" >&2; exit 1; }
 	$(EMCC) -O2 -Wall -Isrc $(WEB_SRCS) -o $@ --embed-file fonts --embed-file slides \
 	  -sEXPORTED_FUNCTIONS=$(WEB_EXPORTS) -sEXPORTED_RUNTIME_METHODS=cwrap,HEAPU8 \

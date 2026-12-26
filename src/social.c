@@ -9,15 +9,13 @@
 // writes, the show takes. Nothing here relies on the order of the event numbers in a list.
 #include "social.h"
 #include "core.h"
+#include "snapio.h"
 
 #include <errno.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <time.h>
-#include <unistd.h>
 
 // Offsets (snapshot.md, "Aufbau").
 #define O_SEQ 16
@@ -36,31 +34,6 @@
 #define O_NSLOTS 18668
 #define O_SLOT 18672
 #define SLOT_SIZE 160
-
-static uint32_t le32(const uint8_t *b) {
-    return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
-}
-static uint64_t le64(const uint8_t *b) { return (uint64_t)le32(b) | (uint64_t)le32(b + 4) << 32; }
-
-// CRC-32 as zlib has it (IEEE 802.3, reflected).
-static uint32_t crc_add(uint32_t crc, const uint8_t *b, size_t n) {
-    static uint32_t tab[256];
-    if (!tab[1])
-        for (uint32_t i = 0; i < 256; i++) {
-            uint32_t c = i;
-            for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-            tab[i] = c;
-        }
-    crc = ~crc;
-    for (size_t i = 0; i < n; i++) crc = tab[(crc ^ b[i]) & 255] ^ (crc >> 8);
-    return ~crc;
-}
-
-static int zero(const uint8_t *b, size_t n) {
-    for (size_t i = 0; i < n; i++)
-        if (b[i]) return 0;
-    return 1;
-}
 
 static int is_handle(int c) {
     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '@' || c == ':' || c == '-';
@@ -221,14 +194,7 @@ static int have;
 static uint8_t raw[SOCIAL_SIZE + 1]; // one more: a longer file shows as one
 static char error[200];
 static double due;
-static struct {
-    int valid;
-    dev_t dev;
-    ino_t ino;
-    off_t size;
-    time_t sec;
-    long nsec;
-} seen;
+static Seen seen;
 
 // announcements: what the last snapshot said, and one that is new since then
 static int marked, pending;
@@ -239,45 +205,6 @@ static SocialNews news;
 const char *social_path(void) {
     const char *env = getenv("BC101_SOCIAL");
     return env && *env ? env : "/run/tvtv-social/show.bin";
-}
-
-static double mono(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return ts.tv_sec + ts.tv_nsec * 1e-9;
-}
-
-#ifdef __APPLE__
-#define MTIME(st) ((st).st_mtimespec)
-#else
-#define MTIME(st) ((st).st_mtim)
-#endif
-
-// Into raw, at most one byte more than a snapshot. Never blocks: a FIFO or a device in the
-// file's place is no regular file, and a link is not followed.
-static const char *slurp(const char *path, size_t *n) {
-    int fd = open(path, O_RDONLY | O_NOCTTY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
-    if (fd < 0) return strerror(errno);
-    struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode)) {
-        close(fd);
-        return "not a regular file";
-    }
-    size_t len = 0;
-    while (len < sizeof raw) {
-        ssize_t r = read(fd, raw + len, sizeof raw - len);
-        if (r < 0 && errno == EINTR) continue;
-        if (r < 0) {
-            const char *why = strerror(errno);
-            close(fd);
-            return why;
-        }
-        if (!r) break;
-        len += (size_t)r;
-    }
-    close(fd);
-    *n = len;
-    return NULL;
 }
 
 // The first snapshot since the start only sets the mark, so that a restart announces nothing
@@ -316,22 +243,15 @@ int social_poll(int force) {
         seen.valid = 0;
         return 0;
     }
-    if (seen.valid && seen.dev == st.st_dev && seen.ino == st.st_ino && seen.size == st.st_size &&
-        seen.sec == MTIME(st).tv_sec && seen.nsec == MTIME(st).tv_nsec)
-        return 0;
+    if (seen_is(&seen, &st)) return 0;
     size_t n = 0;
-    const char *err = slurp(path, &n);
+    const char *err = slurp(path, raw, sizeof raw, &n);
     if (err) { // tried again at the next look, as a chmod shows in none of the fields; said once
         seen.valid = 0;
         if (strcmp(error, err)) turned_down(path, err);
         return 0;
     }
-    seen.valid = 1;
-    seen.dev = st.st_dev;
-    seen.ino = st.st_ino;
-    seen.size = st.st_size;
-    seen.sec = MTIME(st).tv_sec;
-    seen.nsec = MTIME(st).tv_nsec;
+    seen_mark(&seen, &st);
     err = social_parse(&fresh, raw, n);
     if (err) {
         turned_down(path, err);
